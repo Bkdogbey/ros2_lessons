@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<script src="lesson2_deep_dive_files/libs/clipboard/clipboard.min.js"></script>
+<script src="lesson2_deep_dive_files/libs/quarto-html/tabby.min.js"></script>
+<script src="lesson2_deep_dive_files/libs/quarto-html/popper.min.js"></script>
+<script src="lesson2_deep_dive_files/libs/quarto-html/tippy.umd.min.js"></script>
+<link href="lesson2_deep_dive_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="lesson2_deep_dive_files/libs/quarto-html/light-border.css" rel="stylesheet">
+<link href="lesson2_deep_dive_files/libs/quarto-html/quarto-syntax-highlighting-975e726794ce811e14261b5ab5acfd7c.css" rel="stylesheet" id="quarto-text-highlighting-styles"><meta charset="utf-8">
+  <meta name="generator" content="quarto-1.9.36">
+
+  <meta name="author" content="iHuman Lab — Oklahoma State University">
+  <meta name="dcterms.date" content="2026-04-10">
+  <title>Lesson 2: Going Deeper with ROS 2</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimal-ui">
+  <link rel="stylesheet" href="lesson2_deep_dive_files/libs/revealjs/dist/reset.css">
+  <link rel="stylesheet" href="lesson2_deep_dive_files/libs/revealjs/dist/reveal.css">
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    ul.task-list{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #767676;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #767676;  padding-left: 4px; }
+    div.sourceCode
+      { color: #545454; background-color: #fefefe; }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span { color: #545454; } /* Normal */
+    code span.al { color: #7928a1; } /* Alert */
+    code span.an { color: #696969; } /* Annotation */
+    code span.at { color: #a55a00; } /* Attribute */
+    code span.bn { color: #7928a1; } /* BaseN */
+    code span.bu { } /* BuiltIn */
+    code span.cf { color: #d91e18; } /* ControlFlow */
+    code span.ch { color: #008000; } /* Char */
+    code span.cn { color: #d91e18; } /* Constant */
+    code span.co { color: #696969; } /* Comment */
+    code span.cv { color: #696969; font-style: italic; } /* CommentVar */
+    code span.do { color: #696969; font-style: italic; } /* Documentation */
+    code span.dt { color: #7928a1; } /* DataType */
+    code span.dv { color: #7928a1; } /* DecVal */
+    code span.er { color: #7928a1; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #a55a00; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { } /* Import */
+    code span.in { color: #696969; } /* Information */
+    code span.kw { color: #d91e18; } /* Keyword */
+    code span.op { color: #00769e; } /* Operator */
+    code span.ot { color: #d91e18; } /* Other */
+    code span.pp { color: #7928a1; } /* Preprocessor */
+    code span.sc { color: #00769e; } /* SpecialChar */
+    code span.ss { color: #008000; } /* SpecialString */
+    code span.st { color: #008000; } /* String */
+    code span.va { color: #a55a00; } /* Variable */
+    code span.vs { color: #008000; } /* VerbatimString */
+    code span.wa { color: #696969; font-style: italic; } /* Warning */
+  </style>
+  <link rel="stylesheet" href="lesson2_deep_dive_files/libs/revealjs/dist/theme/quarto-cd13f706d5e12eb3393af75097e4de04.css">
+  <link href="lesson2_deep_dive_files/libs/revealjs/plugin/quarto-line-highlight/line-highlight.css" rel="stylesheet">
+  <link href="lesson2_deep_dive_files/libs/revealjs/plugin/reveal-menu/menu.css" rel="stylesheet">
+  <link href="lesson2_deep_dive_files/libs/revealjs/plugin/reveal-menu/quarto-menu.css" rel="stylesheet">
+  <link href="lesson2_deep_dive_files/libs/revealjs/plugin/reveal-chalkboard/font-awesome/css/all.css" rel="stylesheet">
+  <link href="lesson2_deep_dive_files/libs/revealjs/plugin/reveal-chalkboard/style.css" rel="stylesheet">
+  <link href="lesson2_deep_dive_files/libs/revealjs/plugin/quarto-support/footer.css" rel="stylesheet">
+  <style type="text/css">
+    .reveal div.sourceCode {
+      margin: 0;
+      overflow: auto;
+    }
+    .reveal div.hanging-indent {
+      margin-left: 1em;
+      text-indent: -1em;
+    }
+    .reveal .slide:not(.center) {
+      height: 100%;
+    }
+    .reveal .slide.scrollable {
+      overflow-y: auto;
+    }
+    .reveal .footnotes {
+      height: 100%;
+      overflow-y: auto;
+    }
+    .reveal .slide .absolute {
+      position: absolute;
+      display: block;
+    }
+    .reveal .footnotes ol {
+      counter-reset: ol;
+      list-style-type: none; 
+      margin-left: 0;
+    }
+    .reveal .footnotes ol li:before {
+      counter-increment: ol;
+      content: counter(ol) ". "; 
+    }
+    .reveal .footnotes ol li > p:first-child {
+      display: inline-block;
+    }
+    .reveal .slide ul,
+    .reveal .slide ol {
+      margin-bottom: 0.5em;
+    }
+    .reveal .slide ul li,
+    .reveal .slide ol li {
+      margin-top: 0.4em;
+      margin-bottom: 0.2em;
+    }
+    .reveal .slide ul[role="tablist"] li {
+      margin-bottom: 0;
+    }
+    .reveal .slide ul li > *:first-child,
+    .reveal .slide ol li > *:first-child {
+      margin-block-start: 0;
+    }
+    .reveal .slide ul li > *:last-child,
+    .reveal .slide ol li > *:last-child {
+      margin-block-end: 0;
+    }
+    .reveal .slide .columns:nth-child(3) {
+      margin-block-start: 0.8em;
+    }
+    .reveal blockquote {
+      box-shadow: none;
+    }
+    .reveal .tippy-content>* {
+      margin-top: 0.2em;
+      margin-bottom: 0.7em;
+    }
+    .reveal .tippy-content>*:last-child {
+      margin-bottom: 0.2em;
+    }
+    .reveal .slide > img.stretch.quarto-figure-center,
+    .reveal .slide > img.r-stretch.quarto-figure-center {
+      display: block;
+      margin-left: auto;
+      margin-right: auto; 
+    }
+    .reveal .slide > img.stretch.quarto-figure-left,
+    .reveal .slide > img.r-stretch.quarto-figure-left  {
+      display: block;
+      margin-left: 0;
+      margin-right: auto; 
+    }
+    .reveal .slide > img.stretch.quarto-figure-right,
+    .reveal .slide > img.r-stretch.quarto-figure-right  {
+      display: block;
+      margin-left: auto;
+      margin-right: 0; 
+    }
+  </style>
+</head>
+<body class="quarto-light">
+  <div class="reveal">
+    <div class="slides">
+
+<section id="title-slide" class="quarto-title-block center">
+  <h1 class="title">Lesson 2: Going Deeper with ROS 2</h1>
+  <p class="subtitle">Services, Actions, Parameters, Launch Files &amp; Custom Interfaces</p>
+
+<div class="quarto-title-authors">
+<div class="quarto-title-author">
+<div class="quarto-title-author-name">
+iHuman Lab — Oklahoma State University 
+</div>
+</div>
+</div>
+
+  <p class="date">2026-04-10</p>
+</section>
+<section id="lesson-2-roadmap" class="slide level2 smaller">
+<h2>Lesson 2 Roadmap</h2>
+<div class="columns">
+<div class="column" style="width:50%;">
+<p><strong>Concepts</strong></p>
+<ul>
+<li>Services (request/response)</li>
+<li>Actions (long-running + feedback)</li>
+<li>Parameters (runtime configuration)</li>
+<li>Launch files (start everything at once)</li>
+<li>Custom message &amp; service interfaces</li>
+</ul>
+</div><div class="column" style="width:50%;">
+<p><strong>Hands-On</strong></p>
+<ul>
+<li>Build a “drone mission planner” service</li>
+<li>Create a countdown action server</li>
+<li>Write a launch file for multiple nodes</li>
+<li>Define a custom message type</li>
+</ul>
+</div></div>
+<div class="fragment">
+<blockquote>
+<p><strong>Big Picture:</strong> Topics are great for data streams. But sometimes you need a direct request, a long-running task, or runtime config. That’s what today covers.</p>
+</blockquote>
+</div>
+</section>
+<section id="communication-patterns-when-to-use-what" class="slide level2">
+<h2>Communication Patterns — When to Use What</h2>
+<pre><code>         Continuous data stream?
+                 │
+           ┌─────┴─────┐
+          YES           NO
+           │             │
+        TOPIC      Need a response?
+                         │
+                   ┌─────┴─────┐
+                  YES           NO → (just log it)
+                   │
+             Quick response?
+                   │
+             ┌─────┴─────┐
+            YES           NO
+             │             │
+          SERVICE       ACTION
+       (request/reply)  (long-running + feedback)</code></pre>
+</section>
+<section id="services-request-response" class="slide level2 center">
+<h2>Services: Request / Response</h2>
+<p>A <strong>service</strong> is like a function call across nodes.</p>
+<ul>
+<li>One node is the <strong>server</strong> (provides the service)</li>
+<li>Other nodes are <strong>clients</strong> (call the service)</li>
+<li>Synchronous: client sends a request, waits for a response</li>
+</ul>
+<pre><code>┌────────┐   Request    ┌────────┐
+│ Client │ ───────────&gt; │ Server │
+│        │ &lt;─────────── │        │
+└────────┘   Response   └────────┘</code></pre>
+</section>
+<section id="service-interfaces" class="slide level2 smaller">
+<h2>Service Interfaces</h2>
+<p>Services use <code>.srv</code> files that define a Request and Response separated by <code>---</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href=""></a><span class="co"># Example: std_srvs/srv/SetBool</span></span>
+<span id="cb3-2"><a href=""></a><span class="ex">bool</span> data        <span class="co"># Request</span></span>
+<span id="cb3-3"><a href=""></a><span class="ex">---</span></span>
+<span id="cb3-4"><a href=""></a><span class="ex">bool</span> success     <span class="co"># Response</span></span>
+<span id="cb3-5"><a href=""></a><span class="ex">string</span> message</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href=""></a><span class="co"># Explore available service types</span></span>
+<span id="cb4-2"><a href=""></a><span class="ex">ros2</span> interface list <span class="kw">|</span> <span class="fu">grep</span> srv</span>
+<span id="cb4-3"><a href=""></a><span class="ex">ros2</span> interface show std_srvs/srv/SetBool</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="activity-1-build-a-mission-planner-service" class="slide level2 smaller">
+<h2>🛠️ Activity 1: Build a Mission Planner Service</h2>
+<p><strong>Scenario:</strong> A service that takes a mission name and returns whether the drone can execute it.</p>
+<p>Create <code>~/ros2_ws/src/ihuman_basics/ihuman_basics/mission_service.py</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-code-line-numbers="|1-3|6-12|14-23"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href=""></a><span class="im">import</span> rclpy</span>
+<span id="cb5-2"><a href=""></a><span class="im">from</span> rclpy.node <span class="im">import</span> Node</span>
+<span id="cb5-3"><a href=""></a><span class="im">from</span> std_srvs.srv <span class="im">import</span> SetBool</span>
+<span id="cb5-4"><a href=""></a></span>
+<span id="cb5-5"><a href=""></a><span class="kw">class</span> MissionService(Node):</span>
+<span id="cb5-6"><a href=""></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb5-7"><a href=""></a>        <span class="bu">super</span>().<span class="fu">__init__</span>(<span class="st">'mission_service'</span>)</span>
+<span id="cb5-8"><a href=""></a>        <span class="va">self</span>.srv <span class="op">=</span> <span class="va">self</span>.create_service(</span>
+<span id="cb5-9"><a href=""></a>            SetBool,</span>
+<span id="cb5-10"><a href=""></a>            <span class="st">'arm_drone'</span>,</span>
+<span id="cb5-11"><a href=""></a>            <span class="va">self</span>.arm_callback</span>
+<span id="cb5-12"><a href=""></a>        )</span>
+<span id="cb5-13"><a href=""></a>        <span class="va">self</span>.get_logger().info(<span class="st">'Mission service ready!'</span>)</span>
+<span id="cb5-14"><a href=""></a></span>
+<span id="cb5-15"><a href=""></a>    <span class="kw">def</span> arm_callback(<span class="va">self</span>, request, response):</span>
+<span id="cb5-16"><a href=""></a>        <span class="cf">if</span> request.data:</span>
+<span id="cb5-17"><a href=""></a>            response.success <span class="op">=</span> <span class="va">True</span></span>
+<span id="cb5-18"><a href=""></a>            response.message <span class="op">=</span> <span class="st">'Drone ARMED and ready for takeoff!'</span></span>
+<span id="cb5-19"><a href=""></a>            <span class="va">self</span>.get_logger().info(<span class="st">'Drone armed!'</span>)</span>
+<span id="cb5-20"><a href=""></a>        <span class="cf">else</span>:</span>
+<span id="cb5-21"><a href=""></a>            response.success <span class="op">=</span> <span class="va">True</span></span>
+<span id="cb5-22"><a href=""></a>            response.message <span class="op">=</span> <span class="st">'Drone DISARMED. Safe to approach.'</span></span>
+<span id="cb5-23"><a href=""></a>            <span class="va">self</span>.get_logger().info(<span class="st">'Drone disarmed.'</span>)</span>
+<span id="cb5-24"><a href=""></a>        <span class="cf">return</span> response</span>
+<span id="cb5-25"><a href=""></a></span>
+<span id="cb5-26"><a href=""></a><span class="kw">def</span> main(args<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb5-27"><a href=""></a>    rclpy.init(args<span class="op">=</span>args)</span>
+<span id="cb5-28"><a href=""></a>    node <span class="op">=</span> MissionService()</span>
+<span id="cb5-29"><a href=""></a>    rclpy.spin(node)</span>
+<span id="cb5-30"><a href=""></a>    node.destroy_node()</span>
+<span id="cb5-31"><a href=""></a>    rclpy.shutdown()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="activity-1b-build-the-service-client" class="slide level2 smaller">
+<h2>🛠️ Activity 1b: Build the Service Client</h2>
+<p>Create <code>~/ros2_ws/src/ihuman_basics/ihuman_basics/mission_client.py</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-code-line-numbers="|6-9|11-17|19-21"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href=""></a><span class="im">import</span> rclpy</span>
+<span id="cb6-2"><a href=""></a><span class="im">from</span> rclpy.node <span class="im">import</span> Node</span>
+<span id="cb6-3"><a href=""></a><span class="im">from</span> std_srvs.srv <span class="im">import</span> SetBool</span>
+<span id="cb6-4"><a href=""></a></span>
+<span id="cb6-5"><a href=""></a><span class="kw">class</span> MissionClient(Node):</span>
+<span id="cb6-6"><a href=""></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb6-7"><a href=""></a>        <span class="bu">super</span>().<span class="fu">__init__</span>(<span class="st">'mission_client'</span>)</span>
+<span id="cb6-8"><a href=""></a>        <span class="va">self</span>.client <span class="op">=</span> <span class="va">self</span>.create_client(SetBool, <span class="st">'arm_drone'</span>)</span>
+<span id="cb6-9"><a href=""></a>        <span class="cf">while</span> <span class="kw">not</span> <span class="va">self</span>.client.wait_for_service(timeout_sec<span class="op">=</span><span class="fl">1.0</span>):</span>
+<span id="cb6-10"><a href=""></a>            <span class="va">self</span>.get_logger().info(<span class="st">'Waiting for mission service...'</span>)</span>
+<span id="cb6-11"><a href=""></a></span>
+<span id="cb6-12"><a href=""></a>    <span class="kw">def</span> send_request(<span class="va">self</span>, arm: <span class="bu">bool</span>):</span>
+<span id="cb6-13"><a href=""></a>        request <span class="op">=</span> SetBool.Request()</span>
+<span id="cb6-14"><a href=""></a>        request.data <span class="op">=</span> arm</span>
+<span id="cb6-15"><a href=""></a>        future <span class="op">=</span> <span class="va">self</span>.client.call_async(request)</span>
+<span id="cb6-16"><a href=""></a>        rclpy.spin_until_future_complete(<span class="va">self</span>, future)</span>
+<span id="cb6-17"><a href=""></a>        <span class="cf">return</span> future.result()</span>
+<span id="cb6-18"><a href=""></a></span>
+<span id="cb6-19"><a href=""></a><span class="kw">def</span> main(args<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb6-20"><a href=""></a>    rclpy.init(args<span class="op">=</span>args)</span>
+<span id="cb6-21"><a href=""></a>    client <span class="op">=</span> MissionClient()</span>
+<span id="cb6-22"><a href=""></a>    result <span class="op">=</span> client.send_request(<span class="va">True</span>)  <span class="co"># Arm the drone</span></span>
+<span id="cb6-23"><a href=""></a>    client.get_logger().info(<span class="ss">f'Result: </span><span class="sc">{</span>result<span class="sc">.</span>message<span class="sc">}</span><span class="ss">'</span>)</span>
+<span id="cb6-24"><a href=""></a>    client.destroy_node()</span>
+<span id="cb6-25"><a href=""></a>    rclpy.shutdown()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="fragment">
+<p><strong>Test it:</strong> Run the server in one terminal, the client in another. Also try from CLI:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href=""></a><span class="ex">ros2</span> service call /arm_drone std_srvs/srv/SetBool <span class="st">"{data: true}"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="services-cli-tools" class="slide level2">
+<h2>Services: CLI Tools</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a href=""></a><span class="co"># List all active services</span></span>
+<span id="cb8-2"><a href=""></a><span class="ex">ros2</span> service list</span>
+<span id="cb8-3"><a href=""></a></span>
+<span id="cb8-4"><a href=""></a><span class="co"># Check the type of a service</span></span>
+<span id="cb8-5"><a href=""></a><span class="ex">ros2</span> service type /arm_drone</span>
+<span id="cb8-6"><a href=""></a></span>
+<span id="cb8-7"><a href=""></a><span class="co"># Call a service from the terminal</span></span>
+<span id="cb8-8"><a href=""></a><span class="ex">ros2</span> service call /arm_drone std_srvs/srv/SetBool <span class="st">"{data: false}"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="actions-long-running-tasks-with-feedback" class="slide level2 center">
+<h2>Actions: Long-Running Tasks with Feedback</h2>
+<p>An <strong>action</strong> is like a service, but for tasks that take time. The server sends <strong>feedback</strong> while working, and a <strong>result</strong> when done.</p>
+<pre><code>┌────────┐    Goal     ┌────────┐
+│ Client │ ──────────&gt; │ Server │
+│        │ &lt;────────── │        │  (feedback stream)
+│        │ &lt;────────── │        │  (final result)
+└────────┘             └────────┘</code></pre>
+<p><strong>Use cases:</strong> Navigate to a point, execute a trajectory, take off and land.</p>
+</section>
+<section id="activity-2-countdown-action-server" class="slide level2 smaller">
+<h2>🛠️ Activity 2: Countdown Action Server</h2>
+<p>We’ll use the built-in <code>example_interfaces/action/Fibonacci</code> for now, but let’s first understand the pattern with a conceptual “countdown for takeoff”:</p>
+<p><strong>Try the built-in action demo:</strong></p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb10-1"><a href=""></a><span class="co"># Terminal 1 — Action server</span></span>
+<span id="cb10-2"><a href=""></a><span class="ex">ros2</span> run action_tutorials_py fibonacci_action_server</span>
+<span id="cb10-3"><a href=""></a></span>
+<span id="cb10-4"><a href=""></a><span class="co"># Terminal 2 — Action client</span></span>
+<span id="cb10-5"><a href=""></a><span class="ex">ros2</span> run action_tutorials_py fibonacci_action_client</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb11-1"><a href=""></a><span class="co"># Inspect</span></span>
+<span id="cb11-2"><a href=""></a><span class="ex">ros2</span> action list</span>
+<span id="cb11-3"><a href=""></a><span class="ex">ros2</span> action info /fibonacci</span>
+<span id="cb11-4"><a href=""></a><span class="ex">ros2</span> action send_goal /fibonacci example_interfaces/action/Fibonacci <span class="dt">\</span></span>
+<span id="cb11-5"><a href=""></a>  <span class="st">"{order: 5}"</span> <span class="at">--feedback</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="fragment">
+<blockquote>
+<p>The <code>--feedback</code> flag shows intermediate results as they arrive. This is the key difference from services.</p>
+</blockquote>
+</div>
+</section>
+<section id="parameters-runtime-configuration" class="slide level2 smaller">
+<h2>Parameters: Runtime Configuration</h2>
+<p><strong>Parameters</strong> let you configure nodes without changing code.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-code-line-numbers="|7-8|10-14"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href=""></a><span class="im">import</span> rclpy</span>
+<span id="cb12-2"><a href=""></a><span class="im">from</span> rclpy.node <span class="im">import</span> Node</span>
+<span id="cb12-3"><a href=""></a></span>
+<span id="cb12-4"><a href=""></a><span class="kw">class</span> ConfigurableNode(Node):</span>
+<span id="cb12-5"><a href=""></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb12-6"><a href=""></a>        <span class="bu">super</span>().<span class="fu">__init__</span>(<span class="st">'configurable_node'</span>)</span>
+<span id="cb12-7"><a href=""></a>        <span class="co"># Declare parameters with defaults</span></span>
+<span id="cb12-8"><a href=""></a>        <span class="va">self</span>.declare_parameter(<span class="st">'drone_name'</span>, <span class="st">'crazyflie_01'</span>)</span>
+<span id="cb12-9"><a href=""></a>        <span class="va">self</span>.declare_parameter(<span class="st">'publish_rate'</span>, <span class="fl">10.0</span>)</span>
+<span id="cb12-10"><a href=""></a></span>
+<span id="cb12-11"><a href=""></a>        <span class="co"># Use them</span></span>
+<span id="cb12-12"><a href=""></a>        name <span class="op">=</span> <span class="va">self</span>.get_parameter(<span class="st">'drone_name'</span>).value</span>
+<span id="cb12-13"><a href=""></a>        rate <span class="op">=</span> <span class="va">self</span>.get_parameter(<span class="st">'publish_rate'</span>).value</span>
+<span id="cb12-14"><a href=""></a>        <span class="va">self</span>.get_logger().info(<span class="ss">f'Drone: </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">, Rate: </span><span class="sc">{</span>rate<span class="sc">}</span><span class="ss"> Hz'</span>)</span>
+<span id="cb12-15"><a href=""></a>        <span class="va">self</span>.timer <span class="op">=</span> <span class="va">self</span>.create_timer(<span class="fl">1.0</span> <span class="op">/</span> rate, <span class="va">self</span>.callback)</span>
+<span id="cb12-16"><a href=""></a></span>
+<span id="cb12-17"><a href=""></a>    <span class="kw">def</span> callback(<span class="va">self</span>):</span>
+<span id="cb12-18"><a href=""></a>        name <span class="op">=</span> <span class="va">self</span>.get_parameter(<span class="st">'drone_name'</span>).value</span>
+<span id="cb12-19"><a href=""></a>        <span class="va">self</span>.get_logger().info(<span class="ss">f'</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss"> is flying!'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="fragment">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb13-1"><a href=""></a><span class="co"># Override at launch</span></span>
+<span id="cb13-2"><a href=""></a><span class="ex">ros2</span> run ihuman_basics config_node <span class="at">--ros-args</span> <span class="at">-p</span> drone_name:=crazyflie_07</span>
+<span id="cb13-3"><a href=""></a></span>
+<span id="cb13-4"><a href=""></a><span class="co"># Change at runtime</span></span>
+<span id="cb13-5"><a href=""></a><span class="ex">ros2</span> param set /configurable_node publish_rate 2.0</span>
+<span id="cb13-6"><a href=""></a><span class="ex">ros2</span> param get /configurable_node drone_name</span>
+<span id="cb13-7"><a href=""></a><span class="ex">ros2</span> param list</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="launch-files-start-everything-at-once" class="slide level2 smaller">
+<h2>Launch Files: Start Everything at Once</h2>
+<p>Instead of opening 5 terminals, use a <strong>launch file</strong>:</p>
+<p>Create <code>~/ros2_ws/src/ihuman_basics/launch/demo_launch.py</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-code-line-numbers="|1-2|4-20"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href=""></a><span class="im">from</span> launch <span class="im">import</span> LaunchDescription</span>
+<span id="cb14-2"><a href=""></a><span class="im">from</span> launch_ros.actions <span class="im">import</span> Node</span>
+<span id="cb14-3"><a href=""></a></span>
+<span id="cb14-4"><a href=""></a><span class="kw">def</span> generate_launch_description():</span>
+<span id="cb14-5"><a href=""></a>    <span class="cf">return</span> LaunchDescription([</span>
+<span id="cb14-6"><a href=""></a>        Node(</span>
+<span id="cb14-7"><a href=""></a>            package<span class="op">=</span><span class="st">'ihuman_basics'</span>,</span>
+<span id="cb14-8"><a href=""></a>            executable<span class="op">=</span><span class="st">'hello_pub'</span>,</span>
+<span id="cb14-9"><a href=""></a>            name<span class="op">=</span><span class="st">'publisher_1'</span>,</span>
+<span id="cb14-10"><a href=""></a>            parameters<span class="op">=</span>[{<span class="st">'drone_name'</span>: <span class="st">'crazyflie_01'</span>}],</span>
+<span id="cb14-11"><a href=""></a>            remappings<span class="op">=</span>[(<span class="st">'/lab_chat'</span>, <span class="st">'/drone_01/chat'</span>)],</span>
+<span id="cb14-12"><a href=""></a>        ),</span>
+<span id="cb14-13"><a href=""></a>        Node(</span>
+<span id="cb14-14"><a href=""></a>            package<span class="op">=</span><span class="st">'ihuman_basics'</span>,</span>
+<span id="cb14-15"><a href=""></a>            executable<span class="op">=</span><span class="st">'hello_sub'</span>,</span>
+<span id="cb14-16"><a href=""></a>            name<span class="op">=</span><span class="st">'subscriber_1'</span>,</span>
+<span id="cb14-17"><a href=""></a>            remappings<span class="op">=</span>[(<span class="st">'/lab_chat'</span>, <span class="st">'/drone_01/chat'</span>)],</span>
+<span id="cb14-18"><a href=""></a>        ),</span>
+<span id="cb14-19"><a href=""></a>    ])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="fragment">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb15-1"><a href=""></a><span class="co"># Don't forget to add launch to setup.py data_files!</span></span>
+<span id="cb15-2"><a href=""></a><span class="ex">ros2</span> launch ihuman_basics demo_launch.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="adding-launch-files-to-setup.py" class="slide level2 smaller">
+<h2>Adding Launch Files to setup.py</h2>
+<p>In your <code>setup.py</code>, update <code>data_files</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href=""></a><span class="im">import</span> os</span>
+<span id="cb16-2"><a href=""></a><span class="im">from</span> glob <span class="im">import</span> glob</span>
+<span id="cb16-3"><a href=""></a><span class="im">from</span> setuptools <span class="im">import</span> setup</span>
+<span id="cb16-4"><a href=""></a></span>
+<span id="cb16-5"><a href=""></a>setup(</span>
+<span id="cb16-6"><a href=""></a>    <span class="co"># ... other fields ...</span></span>
+<span id="cb16-7"><a href=""></a>    data_files<span class="op">=</span>[</span>
+<span id="cb16-8"><a href=""></a>        (<span class="st">'share/ament_index/resource_index/packages'</span>,</span>
+<span id="cb16-9"><a href=""></a>            [<span class="st">'resource/ihuman_basics'</span>]),</span>
+<span id="cb16-10"><a href=""></a>        (<span class="st">'share/ihuman_basics'</span>, [<span class="st">'package.xml'</span>]),</span>
+<span id="cb16-11"><a href=""></a>        <span class="co"># Add launch files</span></span>
+<span id="cb16-12"><a href=""></a>        (os.path.join(<span class="st">'share'</span>, <span class="st">'ihuman_basics'</span>, <span class="st">'launch'</span>),</span>
+<span id="cb16-13"><a href=""></a>            glob(os.path.join(<span class="st">'launch'</span>, <span class="st">'*launch.[pxy][yma]*'</span>))),</span>
+<span id="cb16-14"><a href=""></a>    ],</span>
+<span id="cb16-15"><a href=""></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Then rebuild: <code>colcon build --packages-select ihuman_basics</code></p>
+</section>
+<section id="custom-interfaces" class="slide level2 smaller">
+<h2>Custom Interfaces</h2>
+<p>Sometimes built-in message types aren’t enough. Let’s create our own!</p>
+<p><strong>Step 1</strong> — Create an interface package (must be <code>ament_cmake</code>):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb17-1"><a href=""></a><span class="bu">cd</span> ~/ros2_ws/src</span>
+<span id="cb17-2"><a href=""></a><span class="ex">ros2</span> pkg create <span class="at">--build-type</span> ament_cmake ihuman_interfaces <span class="dt">\</span></span>
+<span id="cb17-3"><a href=""></a>  <span class="at">--dependencies</span> std_msgs</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Step 2</strong> — Create a custom message. Make <code>msg/DroneStatus.msg</code>:</p>
+<pre><code># DroneStatus.msg
+string drone_name
+float64 battery_level
+float64[3] position       # x, y, z
+bool is_armed
+uint32 mission_count</code></pre>
+</section>
+<section id="custom-interfaces-cont." class="slide level2 smaller">
+<h2>Custom Interfaces (cont.)</h2>
+<p><strong>Step 3</strong> — Update <code>CMakeLists.txt</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode numberSource cmake number-lines code-with-copy"><code class="sourceCode cmake"><span id="cb19-1"><a href=""></a><span class="kw">find_package</span>(rosidl_default_generators <span class="ot">REQUIRED</span>)</span>
+<span id="cb19-2"><a href=""></a></span>
+<span id="cb19-3"><a href=""></a><span class="fu">rosidl_generate_interfaces</span>(<span class="dv">${PROJECT_NAME}</span></span>
+<span id="cb19-4"><a href=""></a>  <span class="st">"msg/DroneStatus.msg"</span></span>
+<span id="cb19-5"><a href=""></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Step 4</strong> — Update <code>package.xml</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode numberSource xml number-lines code-with-copy"><code class="sourceCode xml"><span id="cb20-1"><a href=""></a>&lt;<span class="kw">buildtool_depend</span>&gt;rosidl_default_generators&lt;/<span class="kw">buildtool_depend</span>&gt;</span>
+<span id="cb20-2"><a href=""></a>&lt;<span class="kw">exec_depend</span>&gt;rosidl_default_runtime&lt;/<span class="kw">exec_depend</span>&gt;</span>
+<span id="cb20-3"><a href=""></a>&lt;<span class="kw">member_of_group</span>&gt;rosidl_interface_packages&lt;/<span class="kw">member_of_group</span>&gt;</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Step 5</strong> — Build and verify:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb21-1"><a href=""></a><span class="ex">colcon</span> build <span class="at">--packages-select</span> ihuman_interfaces</span>
+<span id="cb21-2"><a href=""></a><span class="bu">source</span> install/setup.bash</span>
+<span id="cb21-3"><a href=""></a><span class="ex">ros2</span> interface show ihuman_interfaces/msg/DroneStatus</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="activity-3-use-your-custom-message" class="slide level2 smaller">
+<h2>🛠️ Activity 3: Use Your Custom Message</h2>
+<p>Create a status publisher in your <code>ihuman_basics</code> package:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href=""></a><span class="im">import</span> rclpy</span>
+<span id="cb22-2"><a href=""></a><span class="im">from</span> rclpy.node <span class="im">import</span> Node</span>
+<span id="cb22-3"><a href=""></a><span class="im">from</span> ihuman_interfaces.msg <span class="im">import</span> DroneStatus</span>
+<span id="cb22-4"><a href=""></a><span class="im">import</span> random</span>
+<span id="cb22-5"><a href=""></a></span>
+<span id="cb22-6"><a href=""></a><span class="kw">class</span> StatusPublisher(Node):</span>
+<span id="cb22-7"><a href=""></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb22-8"><a href=""></a>        <span class="bu">super</span>().<span class="fu">__init__</span>(<span class="st">'status_publisher'</span>)</span>
+<span id="cb22-9"><a href=""></a>        <span class="va">self</span>.pub <span class="op">=</span> <span class="va">self</span>.create_publisher(DroneStatus, <span class="st">'drone_status'</span>, <span class="dv">10</span>)</span>
+<span id="cb22-10"><a href=""></a>        <span class="va">self</span>.timer <span class="op">=</span> <span class="va">self</span>.create_timer(<span class="fl">2.0</span>, <span class="va">self</span>.publish_status)</span>
+<span id="cb22-11"><a href=""></a></span>
+<span id="cb22-12"><a href=""></a>    <span class="kw">def</span> publish_status(<span class="va">self</span>):</span>
+<span id="cb22-13"><a href=""></a>        msg <span class="op">=</span> DroneStatus()</span>
+<span id="cb22-14"><a href=""></a>        msg.drone_name <span class="op">=</span> <span class="st">'crazyflie_01'</span></span>
+<span id="cb22-15"><a href=""></a>        msg.battery_level <span class="op">=</span> random.uniform(<span class="fl">3.0</span>, <span class="fl">4.2</span>)</span>
+<span id="cb22-16"><a href=""></a>        msg.position <span class="op">=</span> [random.uniform(<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>),</span>
+<span id="cb22-17"><a href=""></a>                        random.uniform(<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>),</span>
+<span id="cb22-18"><a href=""></a>                        random.uniform(<span class="dv">0</span>, <span class="dv">2</span>)]</span>
+<span id="cb22-19"><a href=""></a>        msg.is_armed <span class="op">=</span> <span class="va">True</span></span>
+<span id="cb22-20"><a href=""></a>        msg.mission_count <span class="op">=</span> <span class="dv">42</span></span>
+<span id="cb22-21"><a href=""></a>        <span class="va">self</span>.pub.publish(msg)</span>
+<span id="cb22-22"><a href=""></a>        <span class="va">self</span>.get_logger().info(</span>
+<span id="cb22-23"><a href=""></a>            <span class="ss">f'</span><span class="sc">{</span>msg<span class="sc">.</span>drone_name<span class="sc">}</span><span class="ss"> | Battery: </span><span class="sc">{</span>msg<span class="sc">.</span>battery_level<span class="sc">:.2f}</span><span class="ss">V '</span></span>
+<span id="cb22-24"><a href=""></a>            <span class="ss">f'| Pos: (</span><span class="sc">{</span>msg<span class="sc">.</span>position[<span class="dv">0</span>]<span class="sc">:.2f}</span><span class="ss">, </span><span class="sc">{</span>msg<span class="sc">.</span>position[<span class="dv">1</span>]<span class="sc">:.2f}</span><span class="ss">, </span><span class="sc">{</span>msg<span class="sc">.</span>position[<span class="dv">2</span>]<span class="sc">:.2f}</span><span class="ss">)'</span>)</span>
+<span id="cb22-25"><a href=""></a></span>
+<span id="cb22-26"><a href=""></a><span class="kw">def</span> main(args<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb22-27"><a href=""></a>    rclpy.init(args<span class="op">=</span>args)</span>
+<span id="cb22-28"><a href=""></a>    rclpy.spin(StatusPublisher())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="activity-4-putting-it-all-together" class="slide level2 smaller">
+<h2>🛠️ Activity 4: Putting It All Together</h2>
+<p>Create a launch file that starts:</p>
+<ol type="1">
+<li>The <code>mission_service</code> server</li>
+<li>The <code>status_publisher</code></li>
+<li>The <code>hello_publisher</code> (remapped to <code>/drone_01/chat</code>)</li>
+</ol>
+<p>Then in separate terminals:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb23-1"><a href=""></a><span class="co"># Call the arm service</span></span>
+<span id="cb23-2"><a href=""></a><span class="ex">ros2</span> service call /arm_drone std_srvs/srv/SetBool <span class="st">"{data: true}"</span></span>
+<span id="cb23-3"><a href=""></a></span>
+<span id="cb23-4"><a href=""></a><span class="co"># Watch the drone status</span></span>
+<span id="cb23-5"><a href=""></a><span class="ex">ros2</span> topic echo /drone_status</span>
+<span id="cb23-6"><a href=""></a></span>
+<span id="cb23-7"><a href=""></a><span class="co"># Inspect the full graph</span></span>
+<span id="cb23-8"><a href=""></a><span class="ex">rqt_graph</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="fragment">
+<blockquote>
+<p>You now have a mini multi-node drone system running!</p>
+</blockquote>
+</div>
+</section>
+<section id="recap" class="slide level2">
+<h2>Recap</h2>
+<table class="caption-top">
+<colgroup>
+<col style="width: 29%">
+<col style="width: 29%">
+<col style="width: 41%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Concept</th>
+<th>Pattern</th>
+<th>When to Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Topic</strong></td>
+<td>Pub/Sub (continuous)</td>
+<td>Sensor data, status, commands</td>
+</tr>
+<tr class="even">
+<td><strong>Service</strong></td>
+<td>Request/Response (one-shot)</td>
+<td>Arm/disarm, set mode, query state</td>
+</tr>
+<tr class="odd">
+<td><strong>Action</strong></td>
+<td>Goal/Feedback/Result</td>
+<td>Navigate, execute trajectory</td>
+</tr>
+<tr class="even">
+<td><strong>Parameter</strong></td>
+<td>Get/Set config values</td>
+<td>Tuning, naming, rates</td>
+</tr>
+<tr class="odd">
+<td><strong>Launch file</strong></td>
+<td>Start multiple nodes</td>
+<td>Deployment, demos</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="whats-next-lesson-3-flying-the-crazyflie" class="slide level2">
+<h2>What’s Next: Lesson 3 — Flying the Crazyflie! 🚁</h2>
+<p>We’ll take everything we’ve learned and apply it to a <strong>real Crazyflie drone</strong>:</p>
+<ul>
+<li>Connect to the Crazyflie via <code>crazyflie_ros2</code></li>
+<li>Send takeoff/land commands</li>
+<li>Read position feedback from the motion capture / flow deck</li>
+<li>Build a simple waypoint mission</li>
+</ul>
+</section>
+<section id="homework" class="slide level2">
+<h2>📝 Homework</h2>
+<ol type="1">
+<li>Create a custom service type <code>SetDroneName.srv</code> with request <code>string name</code> and response <code>bool success, string message</code></li>
+<li>Write a launch file that starts 3 publishers, each with a different <code>drone_name</code> parameter</li>
+<li>Explore: What happens if you call a service when no server is running?</li>
+</ol>
+
+</section>
+    </div>
+  <div class="quarto-auto-generated-content" style="display: none;">
+<div class="footer footer-default">
+<p>iHuman Lab | ROS 2 Workshop</p>
+</div>
+</div></div>
+
+  <script>window.backupDefine = window.define; window.define = undefined;</script>
+  <script src="lesson2_deep_dive_files/libs/revealjs/dist/reveal.js"></script>
+  <!-- reveal.js plugins -->
+  <script src="lesson2_deep_dive_files/libs/revealjs/plugin/quarto-line-highlight/line-highlight.js"></script>
+  <script src="lesson2_deep_dive_files/libs/revealjs/plugin/pdf-export/pdfexport.js"></script>
+  <script src="lesson2_deep_dive_files/libs/revealjs/plugin/reveal-menu/menu.js"></script>
+  <script src="lesson2_deep_dive_files/libs/revealjs/plugin/reveal-menu/quarto-menu.js"></script>
+  <script src="lesson2_deep_dive_files/libs/revealjs/plugin/reveal-chalkboard/plugin.js"></script>
+  <script src="lesson2_deep_dive_files/libs/revealjs/plugin/quarto-support/support.js"></script>
+  
+
+  <script src="lesson2_deep_dive_files/libs/revealjs/plugin/notes/notes.js"></script>
+  <script src="lesson2_deep_dive_files/libs/revealjs/plugin/search/search.js"></script>
+  <script src="lesson2_deep_dive_files/libs/revealjs/plugin/zoom/zoom.js"></script>
+  <script src="lesson2_deep_dive_files/libs/revealjs/plugin/math/math.js"></script>
+  <script>window.define = window.backupDefine; window.backupDefine = undefined;</script>
+
+  <script>
+
+      // Full list of configuration options available at:
+      // https://revealjs.com/config/
+      Reveal.initialize({
+'controlsAuto': true,
+'previewLinksAuto': false,
+'pdfSeparateFragments': false,
+'autoAnimateEasing': "ease",
+'autoAnimateDuration': 1,
+'autoAnimateUnmatched': true,
+'jumpToSlide': true,
+'menu': {"side":"left","useTextContentForMissingTitles":true,"markers":false,"loadIcons":false,"custom":[{"title":"Tools","icon":"<i class=\"fas fa-gear\"></i>","content":"<ul class=\"slide-menu-items\">\n<li class=\"slide-tool-item active\" data-item=\"0\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.fullscreen(event)\"><kbd>f</kbd> Fullscreen</a></li>\n<li class=\"slide-tool-item\" data-item=\"1\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.speakerMode(event)\"><kbd>s</kbd> Speaker View</a></li>\n<li class=\"slide-tool-item\" data-item=\"2\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.overview(event)\"><kbd>o</kbd> Slide Overview</a></li>\n<li class=\"slide-tool-item\" data-item=\"3\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.togglePdfExport(event)\"><kbd>e</kbd> PDF Export Mode</a></li>\n<li class=\"slide-tool-item\" data-item=\"4\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.toggleScrollView(event)\"><kbd>r</kbd> Scroll View Mode</a></li>\n<li class=\"slide-tool-item\" data-item=\"5\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.toggleChalkboard(event)\"><kbd>b</kbd> Toggle Chalkboard</a></li>\n<li class=\"slide-tool-item\" data-item=\"6\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.toggleNotesCanvas(event)\"><kbd>c</kbd> Toggle Notes Canvas</a></li>\n<li class=\"slide-tool-item\" data-item=\"7\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.downloadDrawings(event)\"><kbd>d</kbd> Download Drawings</a></li>\n<li class=\"slide-tool-item\" data-item=\"8\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.keyboardHelp(event)\"><kbd>?</kbd> Keyboard Help</a></li>\n</ul>"}],"openButton":true},
+'chalkboard': {"buttons":true},
+'smaller': false,
+ 
+        // Display controls in the bottom right corner
+        controls: false,
+
+        // Help the user learn the controls by providing hints, for example by
+        // bouncing the down arrow when they first encounter a vertical slide
+        controlsTutorial: false,
+
+        // Determines where controls appear, "edges" or "bottom-right"
+        controlsLayout: 'edges',
+
+        // Visibility rule for backwards navigation arrows; "faded", "hidden"
+        // or "visible"
+        controlsBackArrows: 'faded',
+
+        // Display a presentation progress bar
+        progress: true,
+
+        // Display the page number of the current slide
+        slideNumber: 'c/t',
+
+        // 'all', 'print', or 'speaker'
+        showSlideNumber: 'all',
+
+        // Add the current slide number to the URL hash so that reloading the
+        // page/copying the URL will return you to the same slide
+        hash: true,
+
+        // Start with 1 for the hash rather than 0
+        hashOneBasedIndex: false,
+
+        // Flags if we should monitor the hash and change slides accordingly
+        respondToHashChanges: true,
+
+        // Push each slide change to the browser history
+        history: true,
+
+        // Enable keyboard shortcuts for navigation
+        keyboard: true,
+
+        // Enable the slide overview mode
+        overview: true,
+
+        // Disables the default reveal.js slide layout (scaling and centering)
+        // so that you can use custom CSS layout
+        disableLayout: false,
+
+        // Vertical centering of slides
+        center: false,
+
+        // Enables touch navigation on devices with touch input
+        touch: true,
+
+        // Loop the presentation
+        loop: false,
+
+        // Change the presentation direction to be RTL
+        rtl: false,
+
+        // see https://revealjs.com/vertical-slides/#navigation-mode
+        navigationMode: 'linear',
+
+        // Randomizes the order of slides each time the presentation loads
+        shuffle: false,
+
+        // Turns fragments on and off globally
+        fragments: true,
+
+        // Flags whether to include the current fragment in the URL,
+        // so that reloading brings you to the same fragment position
+        fragmentInURL: false,
+
+        // Flags if the presentation is running in an embedded mode,
+        // i.e. contained within a limited portion of the screen
+        embedded: false,
+
+        // Flags if we should show a help overlay when the questionmark
+        // key is pressed
+        help: true,
+
+        // Flags if it should be possible to pause the presentation (blackout)
+        pause: true,
+
+        // Flags if speaker notes should be visible to all viewers
+        showNotes: false,
+
+        // Global override for autoplaying embedded media (null/true/false)
+        autoPlayMedia: null,
+
+        // Global override for preloading lazy-loaded iframes (null/true/false)
+        preloadIframes: null,
+
+        // Number of milliseconds between automatically proceeding to the
+        // next slide, disabled when set to 0, this value can be overwritten
+        // by using a data-autoslide attribute on your slides
+        autoSlide: 0,
+
+        // Stop auto-sliding after user input
+        autoSlideStoppable: true,
+
+        // Use this method for navigation when auto-sliding
+        autoSlideMethod: null,
+
+        // Specify the average time in seconds that you think you will spend
+        // presenting each slide. This is used to show a pacing timer in the
+        // speaker view
+        defaultTiming: null,
+
+        // Enable slide navigation via mouse wheel
+        mouseWheel: false,
+
+        // The display mode that will be used to show slides
+        display: 'block',
+
+        // Hide cursor if inactive
+        hideInactiveCursor: true,
+
+        // Time before the cursor is hidden (in ms)
+        hideCursorTime: 5000,
+
+        // Opens links in an iframe preview overlay
+        previewLinks: false,
+
+        // Transition style (none/fade/slide/convex/concave/zoom)
+        transition: 'slide',
+
+        // Transition speed (default/fast/slow)
+        transitionSpeed: 'default',
+
+        // Transition style for full page slide backgrounds
+        // (none/fade/slide/convex/concave/zoom)
+        backgroundTransition: 'none',
+
+        // Number of slides away from the current that are visible
+        viewDistance: 3,
+
+        // Number of slides away from the current that are visible on mobile
+        // devices. It is advisable to set this to a lower number than
+        // viewDistance in order to save resources.
+        mobileViewDistance: 2,
+
+        // The "normal" size of the presentation, aspect ratio will be preserved
+        // when the presentation is scaled to fit different resolutions. Can be
+        // specified using percentage units.
+        width: 1050,
+
+        height: 700,
+
+        // Factor of the display size that should remain empty around the content
+        margin: 0.1,
+
+        math: {
+          mathjax: 'https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js',
+          config: 'TeX-AMS_HTML-full',
+          tex2jax: {
+            inlineMath: [['\\(','\\)']],
+            displayMath: [['\\[','\\]']],
+            balanceBraces: true,
+            processEscapes: false,
+            processRefs: true,
+            processEnvironments: true,
+            preview: 'TeX',
+            skipTags: ['script','noscript','style','textarea','pre','code'],
+            ignoreClass: 'tex2jax_ignore',
+            processClass: 'tex2jax_process'
+          },
+        },
+
+        // reveal.js plugins
+        plugins: [QuartoLineHighlight, PdfExport, RevealMenu, RevealChalkboard, QuartoSupport,
+
+          RevealMath,
+          RevealNotes,
+          RevealSearch,
+          RevealZoom
+        ]
+      });
+    </script>
+    <script id="quarto-html-after-body" type="application/javascript">
+      window.document.addEventListener("DOMContentLoaded", function (event) {
+        const tabsets =  window.document.querySelectorAll(".panel-tabset-tabby")
+        tabsets.forEach(function(tabset) {
+          const tabby = new Tabby('#' + tabset.id);
+        });
+        const isCodeAnnotation = (el) => {
+          for (const clz of el.classList) {
+            if (clz.startsWith('code-annotation-')) {                     
+              return true;
+            }
+          }
+          return false;
+        }
+        const onCopySuccess = function(e) {
+          // button target
+          const button = e.trigger;
+          // don't keep focus
+          button.blur();
+          // flash "checked"
+          button.classList.add('code-copy-button-checked');
+          var currentTitle = button.getAttribute("title");
+          button.setAttribute("title", "Copied!");
+          let tooltip;
+          if (window.bootstrap) {
+            button.setAttribute("data-bs-toggle", "tooltip");
+            button.setAttribute("data-bs-placement", "left");
+            button.setAttribute("data-bs-title", "Copied!");
+            tooltip = new bootstrap.Tooltip(button, 
+              { trigger: "manual", 
+                customClass: "code-copy-button-tooltip",
+                offset: [0, -8]});
+            tooltip.show();    
+          }
+          setTimeout(function() {
+            if (tooltip) {
+              tooltip.hide();
+              button.removeAttribute("data-bs-title");
+              button.removeAttribute("data-bs-toggle");
+              button.removeAttribute("data-bs-placement");
+            }
+            button.setAttribute("title", currentTitle);
+            button.classList.remove('code-copy-button-checked');
+          }, 1000);
+          // clear code selection
+          e.clearSelection();
+        }
+        const getTextToCopy = function(trigger) {
+          const outerScaffold = trigger.parentElement.cloneNode(true);
+          const codeEl = outerScaffold.querySelector('code');
+          for (const childEl of codeEl.children) {
+            if (isCodeAnnotation(childEl)) {
+              childEl.remove();
+            }
+          }
+          return codeEl.innerText;
+        }
+        const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+          text: getTextToCopy
+        });
+        clipboard.on('success', onCopySuccess);
+        if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+          const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+            text: getTextToCopy,
+            container: window.document.getElementById('quarto-embedded-source-code-modal')
+          });
+          clipboardModal.on('success', onCopySuccess);
+        }
+          var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+          var mailtoRegex = new RegExp(/^mailto:/);
+            var filterRegex = new RegExp('/' + window.location.host + '/');
+          var isInternal = (href) => {
+              return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+          }
+          // Inspect non-navigation links and adorn them if external
+         var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+          for (var i=0; i<links.length; i++) {
+            const link = links[i];
+            if (!isInternal(link.href)) {
+              // undo the damage that might have been done by quarto-nav.js in the case of
+              // links that we want to consider external
+              if (link.dataset.originalHref !== undefined) {
+                link.href = link.dataset.originalHref;
+              }
+            }
+          }
+        function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+          const config = {
+            allowHTML: true,
+            maxWidth: 500,
+            delay: 100,
+            arrow: false,
+            appendTo: function(el) {
+                return el.closest('section.slide') || el.parentElement;
+            },
+            interactive: true,
+            interactiveBorder: 10,
+            theme: 'light-border',
+            placement: 'bottom-start',
+          };
+          if (contentFn) {
+            config.content = contentFn;
+          }
+          if (onTriggerFn) {
+            config.onTrigger = onTriggerFn;
+          }
+          if (onUntriggerFn) {
+            config.onUntrigger = onUntriggerFn;
+          }
+            config['offset'] = [0,0];
+            config['maxWidth'] = 700;
+          window.tippy(el, config); 
+        }
+        const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+        for (var i=0; i<noterefs.length; i++) {
+          const ref = noterefs[i];
+          tippyHover(ref, function() {
+            // use id or data attribute instead here
+            let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+            try { href = new URL(href).hash; } catch {}
+            const id = href.replace(/^#\/?/, "");
+            const note = window.document.getElementById(id);
+            if (note) {
+              return note.innerHTML;
+            } else {
+              return "";
+            }
+          });
+        }
+        const findCites = (el) => {
+          const parentEl = el.parentElement;
+          if (parentEl) {
+            const cites = parentEl.dataset.cites;
+            if (cites) {
+              return {
+                el,
+                cites: cites.split(' ')
+              };
+            } else {
+              return findCites(el.parentElement)
+            }
+          } else {
+            return undefined;
+          }
+        };
+        var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+        for (var i=0; i<bibliorefs.length; i++) {
+          const ref = bibliorefs[i];
+          const citeInfo = findCites(ref);
+          if (citeInfo) {
+            tippyHover(citeInfo.el, function() {
+              var popup = window.document.createElement('div');
+              citeInfo.cites.forEach(function(cite) {
+                var citeDiv = window.document.createElement('div');
+                citeDiv.classList.add('hanging-indent');
+                citeDiv.classList.add('csl-entry');
+                var biblioDiv = window.document.getElementById('ref-' + cite);
+                if (biblioDiv) {
+                  citeDiv.innerHTML = biblioDiv.innerHTML;
+                }
+                popup.appendChild(citeDiv);
+              });
+              return popup.innerHTML;
+            });
+          }
+        }
+      });
+      </script>
+    
+
+</body></html>

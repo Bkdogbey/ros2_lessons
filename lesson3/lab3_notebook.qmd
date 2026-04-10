@@ -1,0 +1,255 @@
+---
+title: "Lab 3: Flying the Crazyflie with ROS 2"
+subtitle: "Hands-on notebook — run cells in VS Code or JupyterLab"
+author: "iHuman Lab — Oklahoma State University"
+jupyter: python3
+format:
+  html:
+    code-tools: true
+    toc: true
+    theme: flatly
+execute:
+  eval: false
+---
+
+## Activity 1: First Flight Script
+
+```{python}
+#| label: first-flight
+#| filename: first_flight.py
+
+import rclpy
+import time
+from rclpy.node import Node
+from crazyflie_interfaces.srv import Takeoff, Land
+from geometry_msgs.msg import PoseStamped
+
+
+class FirstFlight(Node):
+    def __init__(self):
+        super().__init__('first_flight')
+
+        # Service clients for takeoff/land
+        self.takeoff_client = self.create_client(Takeoff, '/cf1/takeoff')
+        self.land_client = self.create_client(Land, '/cf1/land')
+
+        # Track position via topic subscription
+        self.position = None
+        self.create_subscription(
+            PoseStamped, '/cf1/pose', self.pose_callback, 10)
+
+    def pose_callback(self, msg):
+        p = msg.pose.position
+        self.position = (p.x, p.y, p.z)
+
+    def call_service(self, client, request):
+        """Helper to call a service and wait."""
+        while not client.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info('Waiting for service...')
+        future = client.call_async(request)
+        rclpy.spin_until_future_complete(self, future)
+        return future.result()
+
+    def fly(self):
+        # --- TAKEOFF ---
+        self.get_logger().info('=== TAKEOFF ===')
+        req = Takeoff.Request()
+        req.height = 0.5       # meters
+        req.duration.sec = 3   # seconds
+        self.call_service(self.takeoff_client, req)
+        time.sleep(4)  # wait to stabilize
+
+        self.get_logger().info(f'Hovering at: {self.position}')
+        time.sleep(3)  # hover
+
+        # --- LAND ---
+        self.get_logger().info('=== LANDING ===')
+        req = Land.Request()
+        req.height = 0.0
+        req.duration.sec = 3
+        self.call_service(self.land_client, req)
+        time.sleep(4)
+        self.get_logger().info('Flight complete!')
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = FirstFlight()
+    node.fly()
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
+```
+
+## Activity 2: Position Logger
+
+```{python}
+#| label: position-logger
+#| filename: position_logger.py
+
+import rclpy
+import csv
+import time
+from rclpy.node import Node
+from geometry_msgs.msg import PoseStamped
+
+
+class PositionLogger(Node):
+    def __init__(self):
+        super().__init__('position_logger')
+        self.declare_parameter('output_file', 'flight_log.csv')
+        filename = self.get_parameter('output_file').value
+
+        self.csv_file = open(filename, 'w', newline='')
+        self.writer = csv.writer(self.csv_file)
+        self.writer.writerow(['time', 'x', 'y', 'z'])
+        self.start_time = time.time()
+
+        self.create_subscription(
+            PoseStamped, '/cf1/pose', self.pose_callback, 10)
+        self.get_logger().info(f'Logging to {filename}')
+
+    def pose_callback(self, msg):
+        t = time.time() - self.start_time
+        p = msg.pose.position
+        self.writer.writerow([
+            f'{t:.3f}', f'{p.x:.4f}', f'{p.y:.4f}', f'{p.z:.4f}'
+        ])
+
+    def destroy_node(self):
+        self.csv_file.close()
+        self.get_logger().info('Log file saved.')
+        super().destroy_node()
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = PositionLogger()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+```
+
+## Activity 3: Waypoint Mission
+
+```{python}
+#| label: waypoint-mission
+#| filename: waypoint_mission.py
+
+import rclpy
+import time
+import math
+from rclpy.node import Node
+from crazyflie_interfaces.srv import Takeoff, Land
+from geometry_msgs.msg import Twist, PoseStamped
+
+
+class WaypointMission(Node):
+    def __init__(self):
+        super().__init__('waypoint_mission')
+        self.takeoff_cli = self.create_client(Takeoff, '/cf1/takeoff')
+        self.land_cli = self.create_client(Land, '/cf1/land')
+        self.cmd_pub = self.create_publisher(Twist, '/cf1/cmd_vel', 10)
+        self.pos = None
+        self.create_subscription(
+            PoseStamped, '/cf1/pose', self.pose_cb, 10)
+
+    def pose_cb(self, msg):
+        p = msg.pose.position
+        self.pos = (p.x, p.y, p.z)
+
+    def call_service(self, client, request):
+        while not client.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info('Waiting...')
+        future = client.call_async(request)
+        rclpy.spin_until_future_complete(self, future)
+
+    def go_to(self, target, speed=0.3, tolerance=0.1):
+        """Simple proportional controller."""
+        rate = self.create_rate(20)
+        while rclpy.ok():
+            if self.pos is None:
+                rate.sleep()
+                continue
+            dx = target[0] - self.pos[0]
+            dy = target[1] - self.pos[1]
+            dz = target[2] - self.pos[2]
+            dist = math.sqrt(dx**2 + dy**2 + dz**2)
+            if dist < tolerance:
+                break
+
+            cmd = Twist()
+            cmd.linear.x = max(min(dx * speed, 0.3), -0.3)
+            cmd.linear.y = max(min(dy * speed, 0.3), -0.3)
+            cmd.linear.z = max(min(dz * speed, 0.3), -0.3)
+            self.cmd_pub.publish(cmd)
+            rate.sleep()
+        self.cmd_pub.publish(Twist())  # stop
+
+    def run_mission(self):
+        # Takeoff
+        req = Takeoff.Request()
+        req.height = 0.5
+        req.duration.sec = 3
+        self.call_service(self.takeoff_cli, req)
+        time.sleep(4)
+
+        # Fly a square
+        waypoints = [
+            (0.5, 0.0, 0.5),
+            (0.5, 0.5, 0.5),
+            (0.0, 0.5, 0.5),
+            (0.0, 0.0, 0.5),
+        ]
+        for i, wp in enumerate(waypoints):
+            self.get_logger().info(f'Waypoint {i+1}: {wp}')
+            self.go_to(wp)
+            time.sleep(1)
+
+        # Land
+        req = Land.Request()
+        req.height = 0.0
+        req.duration.sec = 3
+        self.call_service(self.land_cli, req)
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = WaypointMission()
+    node.run_mission()
+    node.destroy_node()
+    rclpy.shutdown()
+```
+
+## Plotting Flight Data (runs locally!)
+
+After recording a `flight_log.csv`, plot it here:
+
+```{python}
+#| eval: true
+#| label: plot-demo
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+# Simulate flight data for demo (replace with real CSV loading)
+t = np.linspace(0, 15, 300)
+z = np.where(t < 3, t * 0.5 / 3,
+    np.where(t < 12, 0.5 + 0.02 * np.sin(t * 2),
+    0.5 * (1 - (t - 12) / 3)))
+z = np.clip(z, 0, None)
+
+fig, ax = plt.subplots(figsize=(10, 3))
+ax.plot(t, z, 'b-', linewidth=1.5)
+ax.set_xlabel('Time (s)')
+ax.set_ylabel('Height (m)')
+ax.set_title('Simulated Flight Profile')
+ax.grid(True, alpha=0.3)
+ax.axhline(y=0.5, color='r', linestyle='--', alpha=0.5, label='Target')
+ax.legend()
+plt.tight_layout()
+plt.show()
+```

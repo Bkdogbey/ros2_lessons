@@ -1,0 +1,263 @@
+---
+title: "Lab 2: Services, Actions & Launch Files"
+subtitle: "Hands-on notebook — run cells in VS Code or JupyterLab"
+author: "iHuman Lab — Oklahoma State University"
+jupyter: python3
+format:
+  html:
+    code-tools: true
+    toc: true
+    theme: flatly
+execute:
+  eval: false
+---
+
+## Activity 1: Mission Service Server
+
+```{python}
+#| label: mission-service
+#| filename: mission_service.py
+
+import rclpy
+from rclpy.node import Node
+from std_srvs.srv import SetBool
+
+
+class MissionService(Node):
+    def __init__(self):
+        super().__init__('mission_service')
+        self.srv = self.create_service(
+            SetBool,            # Service type
+            'arm_drone',        # Service name
+            self.arm_callback   # Handler function
+        )
+        self.get_logger().info('Mission service ready!')
+
+    def arm_callback(self, request, response):
+        """Handle arm/disarm requests."""
+        if request.data:  # data=True means "arm"
+            response.success = True
+            response.message = 'Drone ARMED and ready for takeoff!'
+            self.get_logger().info('Drone armed!')
+        else:
+            response.success = True
+            response.message = 'Drone DISARMED. Safe to approach.'
+            self.get_logger().info('Drone disarmed.')
+        return response  # Always return the response!
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = MissionService()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+```
+
+## Activity 2: Mission Service Client
+
+```{python}
+#| label: mission-client
+#| filename: mission_client.py
+
+import rclpy
+from rclpy.node import Node
+from std_srvs.srv import SetBool
+
+
+class MissionClient(Node):
+    def __init__(self):
+        super().__init__('mission_client')
+        self.client = self.create_client(SetBool, 'arm_drone')
+
+        # Wait until the server is up
+        while not self.client.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info('Waiting for mission service...')
+
+    def send_request(self, arm: bool):
+        request = SetBool.Request()
+        request.data = arm  # True = arm, False = disarm
+
+        # Call asynchronously, then wait for result
+        future = self.client.call_async(request)
+        rclpy.spin_until_future_complete(self, future)
+        return future.result()
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    client = MissionClient()
+    result = client.send_request(True)  # Try arming
+    client.get_logger().info(f'Result: {result.message}')
+    client.destroy_node()
+    rclpy.shutdown()
+```
+
+### Test from CLI
+
+```bash
+# Terminal 1: run the server
+ros2 run ihuman_basics mission_service
+
+# Terminal 2: call it
+ros2 service call /arm_drone std_srvs/srv/SetBool "{data: true}"
+ros2 service call /arm_drone std_srvs/srv/SetBool "{data: false}"
+```
+
+## Activity 3: Configurable Node with Parameters
+
+```{python}
+#| label: configurable-node
+#| filename: configurable_node.py
+
+import rclpy
+from rclpy.node import Node
+
+
+class ConfigurableNode(Node):
+    def __init__(self):
+        super().__init__('configurable_node')
+
+        # Declare parameters with default values
+        self.declare_parameter('drone_name', 'crazyflie_01')
+        self.declare_parameter('publish_rate', 10.0)
+
+        # Read them
+        name = self.get_parameter('drone_name').value
+        rate = self.get_parameter('publish_rate').value
+        self.get_logger().info(f'Drone: {name}, Rate: {rate} Hz')
+
+        self.timer = self.create_timer(1.0 / rate, self.callback)
+
+    def callback(self):
+        name = self.get_parameter('drone_name').value
+        self.get_logger().info(f'{name} is flying!')
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    rclpy.spin(ConfigurableNode())
+```
+
+### Override at launch
+
+```bash
+ros2 run ihuman_basics config_node --ros-args -p drone_name:=crazyflie_07 -p publish_rate:=2.0
+
+# Change at runtime
+ros2 param set /configurable_node publish_rate 5.0
+ros2 param get /configurable_node drone_name
+```
+
+## Activity 4: Launch File
+
+```{python}
+#| label: launch-file
+#| filename: demo_launch.py
+
+from launch import LaunchDescription
+from launch_ros.actions import Node
+
+
+def generate_launch_description():
+    return LaunchDescription([
+        Node(
+            package='ihuman_basics',
+            executable='hello_pub',
+            name='publisher_1',
+            parameters=[{'drone_name': 'crazyflie_01'}],
+            remappings=[('/lab_chat', '/drone_01/chat')],
+        ),
+        Node(
+            package='ihuman_basics',
+            executable='hello_sub',
+            name='subscriber_1',
+            remappings=[('/lab_chat', '/drone_01/chat')],
+        ),
+    ])
+```
+
+## Activity 5: Custom Message — DroneStatus
+
+Create `ihuman_interfaces/msg/DroneStatus.msg`:
+
+```{python}
+#| label: drone-status-msg
+#| filename: DroneStatus.msg
+#| eval: false
+
+# Paste this content into msg/DroneStatus.msg (not Python!)
+# string drone_name
+# float64 battery_level
+# float64[3] position
+# bool is_armed
+# uint32 mission_count
+```
+
+Then use it in a publisher:
+
+```{python}
+#| label: status-publisher
+#| filename: status_publisher.py
+
+import rclpy
+from rclpy.node import Node
+from ihuman_interfaces.msg import DroneStatus
+import random
+
+
+class StatusPublisher(Node):
+    def __init__(self):
+        super().__init__('status_publisher')
+        self.pub = self.create_publisher(DroneStatus, 'drone_status', 10)
+        self.timer = self.create_timer(2.0, self.publish_status)
+
+    def publish_status(self):
+        msg = DroneStatus()
+        msg.drone_name = 'crazyflie_01'
+        msg.battery_level = random.uniform(3.0, 4.2)
+        msg.position = [
+            random.uniform(-1, 1),
+            random.uniform(-1, 1),
+            random.uniform(0, 2),
+        ]
+        msg.is_armed = True
+        msg.mission_count = 42
+        self.pub.publish(msg)
+        self.get_logger().info(
+            f'{msg.drone_name} | Battery: {msg.battery_level:.2f}V')
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    rclpy.spin(StatusPublisher())
+```
+
+## Pure Python: Service Pattern Demo
+
+This cell actually runs — understand request/response without ROS:
+
+```{python}
+#| eval: true
+
+class SimpleService:
+    """Minimal request/response to understand the pattern."""
+    def __init__(self, name, handler):
+        self.name = name
+        self.handler = handler
+
+    def call(self, request):
+        return self.handler(request)
+
+# Define the handler
+def arm_handler(arm: bool):
+    if arm:
+        return {"success": True, "message": "ARMED!"}
+    return {"success": True, "message": "DISARMED."}
+
+# Create service & call it
+svc = SimpleService('/arm_drone', arm_handler)
+
+print("Call 1:", svc.call(True))
+print("Call 2:", svc.call(False))
+```

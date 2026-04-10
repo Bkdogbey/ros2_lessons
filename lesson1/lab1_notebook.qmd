@@ -1,0 +1,217 @@
+---
+title: "Lab 1: Your First ROS 2 Nodes"
+subtitle: "Hands-on notebook — run cells in VS Code or JupyterLab"
+author: "iHuman Lab — Oklahoma State University"
+jupyter: python3
+format:
+  html:
+    code-tools: true
+    toc: true
+    theme: flatly
+execute:
+  eval: false
+---
+
+## Setup Check
+
+Run this cell to verify your Python environment:
+
+```{python}
+import sys
+print(f"Python: {sys.version}")
+
+# This will only work after ROS 2 Humble is installed & sourced
+try:
+    import rclpy
+    print("✅ rclpy is available!")
+except ImportError:
+    print("❌ rclpy not found — make sure you've sourced /opt/ros/humble/setup.bash")
+```
+
+## Activity 1: Hello Publisher
+
+This is the full publisher node. Read each section, then copy this file to your package.
+
+```{python}
+#| label: hello-publisher
+#| filename: hello_publisher.py
+
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+
+class HelloPublisher(Node):
+    def __init__(self):
+        super().__init__('hello_publisher')  # Node name
+
+        # Create a publisher on the 'lab_chat' topic
+        self.publisher_ = self.create_publisher(
+            String,        # Message type
+            'lab_chat',    # Topic name
+            10             # Queue size (buffer)
+        )
+
+        # Create a timer that fires every 1 second
+        self.timer = self.create_timer(1.0, self.timer_callback)
+        self.count = 0
+
+    def timer_callback(self):
+        """Called every 1 second by the timer."""
+        msg = String()
+        msg.data = f'Hello from iHuman Lab! [{self.count}]'
+        self.publisher_.publish(msg)
+        self.get_logger().info(f'Publishing: "{msg.data}"')
+        self.count += 1
+
+
+def main(args=None):
+    rclpy.init(args=args)         # 1. Initialize ROS 2
+    node = HelloPublisher()       # 2. Create the node
+    rclpy.spin(node)              # 3. Keep it alive
+    node.destroy_node()           # 4. Clean up
+    rclpy.shutdown()              # 5. Shut down
+
+
+if __name__ == '__main__':
+    main()
+```
+
+### How to run it
+
+After copying to your package and adding the entry point to `setup.py`:
+
+```bash
+cd ~/ros2_ws
+colcon build --packages-select ihuman_basics
+source install/setup.bash
+ros2 run ihuman_basics hello_pub
+```
+
+## Activity 2: Hello Subscriber
+
+```{python}
+#| label: hello-subscriber
+#| filename: hello_subscriber.py
+
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+
+class HelloSubscriber(Node):
+    def __init__(self):
+        super().__init__('hello_subscriber')
+
+        # Subscribe to the same topic the publisher uses
+        self.subscription = self.create_subscription(
+            String,
+            'lab_chat',                 # Must match publisher's topic
+            self.listener_callback,
+            10
+        )
+
+    def listener_callback(self, msg):
+        """Called every time a new message arrives on 'lab_chat'."""
+        self.get_logger().info(f'I heard: "{msg.data}"')
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = HelloSubscriber()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
+```
+
+## Activity 3: Inspect the System
+
+Run these in your terminal (not in this notebook):
+
+```{python}
+#| label: cli-commands
+# These are terminal commands — run in a bash shell, not here!
+# Shown as Python comments for reference:
+
+# ros2 node list            # List active nodes
+# ros2 topic list           # List active topics
+# ros2 topic echo /lab_chat # Eavesdrop on messages
+# ros2 topic hz /lab_chat   # Measure publish rate
+# ros2 topic info /lab_chat # Show type & connections
+# rqt_graph                 # Visual graph of the system
+```
+
+## Challenge: Modify the Publisher
+
+Try changing the publisher to send `std_msgs/msg/Int32` instead of `String`:
+
+```{python}
+#| label: challenge-int-publisher
+#| filename: int_publisher.py
+
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import Int32  # <-- Changed!
+
+
+class IntPublisher(Node):
+    def __init__(self):
+        super().__init__('int_publisher')
+        self.publisher_ = self.create_publisher(Int32, 'counter', 10)
+        self.timer = self.create_timer(0.5, self.timer_callback)
+        self.count = 0
+
+    def timer_callback(self):
+        msg = Int32()
+        msg.data = self.count
+        self.publisher_.publish(msg)
+        self.get_logger().info(f'Count: {self.count}')
+        self.count += 1
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    rclpy.spin(IntPublisher())
+```
+
+## Pure Python Playground
+
+This cell *actually runs* — use it to experiment with Python concepts used in ROS 2:
+
+```{python}
+#| eval: true
+
+# Simulating the pub/sub pattern in pure Python
+# (no ROS needed — just to understand the concept)
+
+class SimpleTopic:
+    """A minimal pub/sub implementation to understand the pattern."""
+    def __init__(self, name):
+        self.name = name
+        self.subscribers = []
+
+    def subscribe(self, callback):
+        self.subscribers.append(callback)
+
+    def publish(self, data):
+        for cb in self.subscribers:
+            cb(data)
+
+# Create a "topic"
+chat = SimpleTopic('/lab_chat')
+
+# "Subscribe" with a callback
+messages_received = []
+chat.subscribe(lambda msg: messages_received.append(msg))
+chat.subscribe(lambda msg: print(f"Subscriber heard: {msg}"))
+
+# "Publish" some messages
+for i in range(5):
+    chat.publish(f"Hello from iHuman Lab! [{i}]")
+
+print(f"\nTotal messages received: {len(messages_received)}")
+```

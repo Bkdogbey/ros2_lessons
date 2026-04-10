@@ -1,0 +1,483 @@
+---
+title: "Lesson 3: Flying the Crazyflie with ROS 2"
+subtitle: "From Simulation to Real Hardware"
+author: "iHuman Lab — Oklahoma State University"
+date: today
+format:
+  revealjs:
+    theme: [default, custom.scss]
+    slide-number: true
+    chalkboard: true
+    code-line-numbers: true
+    highlight-style: a11y-light
+    transition: slide
+    footer: "iHuman Lab | ROS 2 Workshop"
+---
+
+## Today: Real Robot, Real ROS 2 🚁 {.smaller}
+
+:::: {.columns}
+::: {.column width="50%"}
+**What we'll do**
+
+- Meet the Crazyflie 2.1 platform
+- Install `crazyflie_ros2` (Crazyswarm2)
+- Understand the topic/service interface
+- Take off, hover, land — from code!
+- Build a simple waypoint mission
+:::
+
+::: {.column width="50%"}
+**ROS 2 concepts applied**
+
+- Topics: position feedback, velocity commands
+- Services: takeoff, land, emergency stop
+- Parameters: drone URI, height settings
+- Launch files: bring up the full stack
+:::
+::::
+
+. . .
+
+> Everything from Lessons 1 & 2 comes together today on real hardware.
+
+---
+
+## The Crazyflie Platform {.center}
+
+The **Crazyflie 2.1** is a palm-sized quadcopter ideal for research:
+
+- ~27g weight, safe for indoor use
+- Flow deck for optical-flow-based position estimation
+- Communicates via Crazyradio PA (USB dongle)
+- Open-source firmware and ROS 2 drivers
+
+. . .
+
+**Our stack:**
+
+```
+┌──────────────────┐
+│  Your ROS 2 Node │   ← You write this
+├──────────────────┤
+│  Crazyswarm2     │   ← ROS 2 driver layer
+├──────────────────┤
+│  crazyflie-lib   │   ← Python communication library
+├──────────────────┤
+│  Crazyradio PA   │   ← USB radio dongle
+├──────────────────┤
+│  Crazyflie 2.1   │   ← The drone!
+└──────────────────┘
+```
+
+---
+
+## 🛠️ Setup: Install Crazyswarm2 {.smaller}
+
+```bash
+# 1. Install dependencies
+sudo apt install ros-humble-tf2-ros ros-humble-tf-transformations
+pip3 install cflib --break-system-packages
+
+# 2. Clone Crazyswarm2 into your workspace
+cd ~/ros2_ws/src
+git clone https://github.com/IMRCLab/crazyswarm2 \
+  --recursive -b main
+
+# 3. Build
+cd ~/ros2_ws
+colcon build --symlink-install
+source install/setup.bash
+```
+
+. . .
+
+**Configure your drone** — Edit `crazyswarm2/crazyflie/config/crazyflies.yaml`:
+
+```yaml
+robots:
+  cf1:
+    enabled: true
+    uri: radio://0/80/2M/E7E7E7E701   # Your drone's URI
+    initial_position: [0.0, 0.0, 0.0]
+```
+
+> Your instructor will provide the correct URI for your Crazyflie.
+
+---
+
+## The Crazyswarm2 ROS 2 Interface {.smaller}
+
+Once launched, Crazyswarm2 exposes these ROS 2 interfaces:
+
+**Topics (subscribe to read data):**
+
+| Topic | Type | Description |
+|-------|------|-------------|
+| `/cf1/pose` | `geometry_msgs/PoseStamped` | Position & orientation |
+| `/cf1/odom` | `nav_msgs/Odometry` | Full odometry |
+| `/cf1/status` | `crazyflie_interfaces/Status` | Battery, link quality |
+
+**Services (call to command):**
+
+| Service | Type | Description |
+|---------|------|-------------|
+| `/cf1/takeoff` | `crazyflie_interfaces/Takeoff` | Take off to height |
+| `/cf1/land` | `crazyflie_interfaces/Land` | Land at current position |
+| `/all/emergency` | `std_srvs/Empty` | Kill all motors NOW |
+
+---
+
+## 🛠️ Activity 1: Launch & Explore {.smaller}
+
+**Terminal 1** — Start the Crazyflie server:
+
+```bash
+ros2 launch crazyflie launch.py
+```
+
+**Terminal 2** — Explore what's available:
+
+```bash
+# What nodes are running?
+ros2 node list
+
+# What topics are being published?
+ros2 topic list
+
+# Watch the drone's position (set it on the ground, flow deck down)
+ros2 topic echo /cf1/pose
+
+# What services can we call?
+ros2 service list
+
+# Check battery/status
+ros2 topic echo /cf1/status
+```
+
+. . .
+
+> Take a minute to explore with `rqt_graph`. Map out the system before you fly!
+
+---
+
+## 🛠️ Activity 2: Takeoff & Land from CLI {.smaller}
+
+**⚠️ Safety first:**
+
+- Clear the area around the drone (1m radius)
+- One person ready to call emergency stop
+- Start low — 0.3m height
+
+```bash
+# Takeoff to 0.3 meters over 2 seconds
+ros2 service call /cf1/takeoff crazyflie_interfaces/srv/Takeoff \
+  "{height: 0.3, duration: {sec: 2, nanosec: 0}}"
+```
+
+. . .
+
+```bash
+# Land over 2 seconds
+ros2 service call /cf1/land crazyflie_interfaces/srv/Land \
+  "{height: 0.0, duration: {sec: 2, nanosec: 0}}"
+```
+
+. . .
+
+```bash
+# EMERGENCY — kills motors immediately
+ros2 service call /all/emergency std_srvs/srv/Empty
+```
+
+> **Rule:** Always have the emergency command ready in a terminal before flying.
+
+---
+
+## 🛠️ Activity 3: Your First Flight Script {.smaller}
+
+Create `~/ros2_ws/src/ihuman_basics/ihuman_basics/first_flight.py`:
+
+```{.python code-line-numbers="|1-5|8-19|21-29|31-42"}
+import rclpy
+from rclpy.node import Node
+from crazyflie_interfaces.srv import Takeoff, Land
+from geometry_msgs.msg import PoseStamped
+import time
+
+class FirstFlight(Node):
+    def __init__(self):
+        super().__init__('first_flight')
+
+        # Service clients
+        self.takeoff_client = self.create_client(Takeoff, '/cf1/takeoff')
+        self.land_client = self.create_client(Land, '/cf1/land')
+
+        # Subscribe to position
+        self.position = None
+        self.create_subscription(
+            PoseStamped, '/cf1/pose', self.pose_callback, 10
+        )
+
+    def pose_callback(self, msg):
+        p = msg.pose.position
+        self.position = (p.x, p.y, p.z)
+        # Only log every ~1 second (not every message)
+
+    def call_service(self, client, request):
+        """Helper: call a service and wait for the result."""
+        while not client.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info('Waiting for service...')
+        future = client.call_async(request)
+        rclpy.spin_until_future_complete(self, future)
+        return future.result()
+
+    def fly(self):
+        self.get_logger().info('=== TAKEOFF ===')
+        req = Takeoff.Request()
+        req.height = 0.5
+        req.duration.sec = 3
+        self.call_service(self.takeoff_client, req)
+        time.sleep(4)  # Wait for takeoff + stabilize
+
+        self.get_logger().info(f'Hovering at: {self.position}')
+        time.sleep(3)  # Hover for 3 seconds
+
+        self.get_logger().info('=== LANDING ===')
+        req = Land.Request()
+        req.height = 0.0
+        req.duration.sec = 3
+        self.call_service(self.land_client, req)
+        time.sleep(4)
+
+        self.get_logger().info('Flight complete!')
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = FirstFlight()
+    node.fly()
+    node.destroy_node()
+    rclpy.shutdown()
+```
+
+---
+
+## 🛠️ Activity 4: Position Logging Node {.smaller}
+
+Let's build a node that logs position data to a CSV file — useful for flight analysis.
+
+```python
+import rclpy
+from rclpy.node import Node
+from geometry_msgs.msg import PoseStamped
+import csv, time
+
+class PositionLogger(Node):
+    def __init__(self):
+        super().__init__('position_logger')
+        self.declare_parameter('output_file', 'flight_log.csv')
+        filename = self.get_parameter('output_file').value
+
+        self.csv_file = open(filename, 'w', newline='')
+        self.writer = csv.writer(self.csv_file)
+        self.writer.writerow(['time', 'x', 'y', 'z'])
+        self.start_time = time.time()
+
+        self.create_subscription(
+            PoseStamped, '/cf1/pose', self.pose_callback, 10
+        )
+        self.get_logger().info(f'Logging to {filename}')
+
+    def pose_callback(self, msg):
+        t = time.time() - self.start_time
+        p = msg.pose.position
+        self.writer.writerow([f'{t:.3f}', f'{p.x:.4f}',
+                              f'{p.y:.4f}', f'{p.z:.4f}'])
+
+    def destroy_node(self):
+        self.csv_file.close()
+        self.get_logger().info('Log file saved.')
+        super().destroy_node()
+```
+
+> Run during Activity 3 to record your flight. Plot with `matplotlib` afterward!
+
+---
+
+## 🛠️ Activity 5: Waypoint Mission {.smaller}
+
+Send velocity commands (`geometry_msgs/msg/Twist`) to move the drone through waypoints:
+
+```python
+import rclpy, time, math
+from rclpy.node import Node
+from crazyflie_interfaces.srv import Takeoff, Land
+from geometry_msgs.msg import Twist, PoseStamped
+
+class WaypointMission(Node):
+    def __init__(self):
+        super().__init__('waypoint_mission')
+        self.takeoff_cli = self.create_client(Takeoff, '/cf1/takeoff')
+        self.land_cli = self.create_client(Land, '/cf1/land')
+        self.cmd_pub = self.create_publisher(Twist, '/cf1/cmd_vel', 10)
+        self.pos = None
+        self.create_subscription(
+            PoseStamped, '/cf1/pose', self.pose_cb, 10)
+
+    def pose_cb(self, msg):
+        p = msg.pose.position
+        self.pos = (p.x, p.y, p.z)
+
+    def go_to(self, target, speed=0.3, tolerance=0.1):
+        """Simple proportional controller to reach a target (x, y, z)."""
+        rate = self.create_rate(20)  # 20 Hz control loop
+        while rclpy.ok():
+            if self.pos is None:
+                rate.sleep(); continue
+            dx = target[0] - self.pos[0]
+            dy = target[1] - self.pos[1]
+            dz = target[2] - self.pos[2]
+            dist = math.sqrt(dx**2 + dy**2 + dz**2)
+            if dist < tolerance:
+                break
+            cmd = Twist()
+            cmd.linear.x = max(min(dx * speed, 0.3), -0.3)
+            cmd.linear.y = max(min(dy * speed, 0.3), -0.3)
+            cmd.linear.z = max(min(dz * speed, 0.3), -0.3)
+            self.cmd_pub.publish(cmd)
+            rate.sleep()
+        # Stop
+        self.cmd_pub.publish(Twist())
+```
+
+---
+
+## Waypoint Mission (cont.)
+
+```python
+    def run_mission(self):
+        # Takeoff
+        req = Takeoff.Request()
+        req.height = 0.5
+        req.duration.sec = 3
+        # ... call service (same pattern as before) ...
+        time.sleep(4)
+
+        # Fly a square pattern
+        waypoints = [
+            (0.5, 0.0, 0.5),
+            (0.5, 0.5, 0.5),
+            (0.0, 0.5, 0.5),
+            (0.0, 0.0, 0.5),
+        ]
+        for i, wp in enumerate(waypoints):
+            self.get_logger().info(f'Going to waypoint {i+1}: {wp}')
+            self.go_to(wp)
+            time.sleep(1)  # Pause at each corner
+
+        # Land
+        req = Land.Request()
+        req.height = 0.0
+        req.duration.sec = 3
+        # ... call service ...
+```
+
+. . .
+
+> **Challenge:** Modify the waypoints to fly a triangle or a figure-8!
+
+---
+
+## Launch File for the Full Stack {.smaller}
+
+`launch/crazyflie_mission_launch.py`:
+
+```python
+from launch import LaunchDescription
+from launch_ros.actions import Node
+
+def generate_launch_description():
+    return LaunchDescription([
+        # Position logger
+        Node(
+            package='ihuman_basics',
+            executable='position_logger',
+            name='logger',
+            parameters=[{'output_file': 'mission_log.csv'}],
+        ),
+        # Waypoint mission
+        Node(
+            package='ihuman_basics',
+            executable='waypoint_mission',
+            name='mission',
+        ),
+    ])
+```
+
+```bash
+# Terminal 1: Start Crazyflie driver
+ros2 launch crazyflie launch.py
+
+# Terminal 2: Start your mission
+ros2 launch ihuman_basics crazyflie_mission_launch.py
+```
+
+---
+
+## Debugging Flights {.smaller}
+
+Things **will** go wrong. Here's your toolkit:
+
+| Problem | Tool | Command |
+|---------|------|---------|
+| Drone not responding | Check connection | `ros2 topic hz /cf1/pose` |
+| Drift | Check position data | `ros2 topic echo /cf1/pose` |
+| Unexpected behavior | Watch commands | `ros2 topic echo /cf1/cmd_vel` |
+| Crash | Record everything | `ros2 bag record -a` |
+| Post-flight analysis | Replay data | `ros2 bag play <bag_dir>` |
+
+. . .
+
+**`ros2 bag`** records all topic data to disk. Invaluable for debugging:
+
+```bash
+# Record everything during a flight
+ros2 bag record -a -o my_flight
+
+# Replay later (nodes can subscribe and process)
+ros2 bag play my_flight
+```
+
+---
+
+## Recap
+
+Today you:
+
+- Connected to a real Crazyflie via ROS 2
+- Used **services** to take off and land
+- Used **topics** to read position and send velocity commands
+- Used **parameters** to configure logging
+- Built a waypoint mission with a proportional controller
+- Learned to record and replay data with `ros2 bag`
+
+. . .
+
+> You went from `ros2 run demo_nodes_cpp talker` in Lesson 1 to flying a real drone in Lesson 3. That's the power of ROS 2's modular design.
+
+---
+
+## What's Next: Lesson 4 — Sugarcoat 🍬
+
+Sugarcoat is the iHuman Lab's framework that simplifies Crazyflie development in ROS 2. We'll cover:
+
+- The Sugarcoat architecture
+- Simplified takeoff/land/go_to APIs
+- Running experiments for research
+- Integration with lab tools
+
+## 📝 Homework
+
+1. Modify the waypoint mission to fly a triangle at 0.7m height
+2. Use `ros2 bag record` during a flight, then plot the position data with Python
+3. Add a parameter to `WaypointMission` for flight speed, and test different values

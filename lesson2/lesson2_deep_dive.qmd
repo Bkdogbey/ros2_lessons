@@ -1,0 +1,499 @@
+---
+title: "Lesson 2: Going Deeper with ROS 2"
+subtitle: "Services, Actions, Parameters, Launch Files & Custom Interfaces"
+author: "iHuman Lab — Oklahoma State University"
+date: today
+format:
+  revealjs:
+    theme: [default, custom.scss]
+    slide-number: true
+    chalkboard: true
+    code-line-numbers: true
+    highlight-style: a11y-light
+    transition: slide
+    footer: "iHuman Lab | ROS 2 Workshop"
+---
+
+## Lesson 2 Roadmap {.smaller}
+
+:::: {.columns}
+::: {.column width="50%"}
+**Concepts**
+
+- Services (request/response)
+- Actions (long-running + feedback)
+- Parameters (runtime configuration)
+- Launch files (start everything at once)
+- Custom message & service interfaces
+:::
+
+::: {.column width="50%"}
+**Hands-On**
+
+- Build a "drone mission planner" service
+- Create a countdown action server
+- Write a launch file for multiple nodes
+- Define a custom message type
+:::
+::::
+
+. . .
+
+> **Big Picture:** Topics are great for data streams. But sometimes you need a direct request, a long-running task, or runtime config. That's what today covers.
+
+---
+
+## Communication Patterns — When to Use What
+
+```
+         Continuous data stream?
+                 │
+           ┌─────┴─────┐
+          YES           NO
+           │             │
+        TOPIC      Need a response?
+                         │
+                   ┌─────┴─────┐
+                  YES           NO → (just log it)
+                   │
+             Quick response?
+                   │
+             ┌─────┴─────┐
+            YES           NO
+             │             │
+          SERVICE       ACTION
+       (request/reply)  (long-running + feedback)
+```
+
+---
+
+## Services: Request / Response {.center}
+
+A **service** is like a function call across nodes.
+
+- One node is the **server** (provides the service)
+- Other nodes are **clients** (call the service)
+- Synchronous: client sends a request, waits for a response
+
+```
+┌────────┐   Request    ┌────────┐
+│ Client │ ───────────> │ Server │
+│        │ <─────────── │        │
+└────────┘   Response   └────────┘
+```
+
+---
+
+## Service Interfaces {.smaller}
+
+Services use `.srv` files that define a Request and Response separated by `---`:
+
+```bash
+# Example: std_srvs/srv/SetBool
+bool data        # Request
+---
+bool success     # Response
+string message
+```
+
+```bash
+# Explore available service types
+ros2 interface list | grep srv
+ros2 interface show std_srvs/srv/SetBool
+```
+
+---
+
+## 🛠️ Activity 1: Build a Mission Planner Service {.smaller}
+
+**Scenario:** A service that takes a mission name and returns whether the drone can execute it.
+
+Create `~/ros2_ws/src/ihuman_basics/ihuman_basics/mission_service.py`:
+
+```{.python code-line-numbers="|1-3|6-12|14-23"}
+import rclpy
+from rclpy.node import Node
+from std_srvs.srv import SetBool
+
+class MissionService(Node):
+    def __init__(self):
+        super().__init__('mission_service')
+        self.srv = self.create_service(
+            SetBool,
+            'arm_drone',
+            self.arm_callback
+        )
+        self.get_logger().info('Mission service ready!')
+
+    def arm_callback(self, request, response):
+        if request.data:
+            response.success = True
+            response.message = 'Drone ARMED and ready for takeoff!'
+            self.get_logger().info('Drone armed!')
+        else:
+            response.success = True
+            response.message = 'Drone DISARMED. Safe to approach.'
+            self.get_logger().info('Drone disarmed.')
+        return response
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = MissionService()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+```
+
+---
+
+## 🛠️ Activity 1b: Build the Service Client {.smaller}
+
+Create `~/ros2_ws/src/ihuman_basics/ihuman_basics/mission_client.py`:
+
+```{.python code-line-numbers="|6-9|11-17|19-21"}
+import rclpy
+from rclpy.node import Node
+from std_srvs.srv import SetBool
+
+class MissionClient(Node):
+    def __init__(self):
+        super().__init__('mission_client')
+        self.client = self.create_client(SetBool, 'arm_drone')
+        while not self.client.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info('Waiting for mission service...')
+
+    def send_request(self, arm: bool):
+        request = SetBool.Request()
+        request.data = arm
+        future = self.client.call_async(request)
+        rclpy.spin_until_future_complete(self, future)
+        return future.result()
+
+def main(args=None):
+    rclpy.init(args=args)
+    client = MissionClient()
+    result = client.send_request(True)  # Arm the drone
+    client.get_logger().info(f'Result: {result.message}')
+    client.destroy_node()
+    rclpy.shutdown()
+```
+
+. . .
+
+**Test it:** Run the server in one terminal, the client in another. Also try from CLI:
+
+```bash
+ros2 service call /arm_drone std_srvs/srv/SetBool "{data: true}"
+```
+
+---
+
+## Services: CLI Tools
+
+```bash
+# List all active services
+ros2 service list
+
+# Check the type of a service
+ros2 service type /arm_drone
+
+# Call a service from the terminal
+ros2 service call /arm_drone std_srvs/srv/SetBool "{data: false}"
+```
+
+---
+
+## Actions: Long-Running Tasks with Feedback {.center}
+
+An **action** is like a service, but for tasks that take time. The server sends **feedback** while working, and a **result** when done.
+
+```
+┌────────┐    Goal     ┌────────┐
+│ Client │ ──────────> │ Server │
+│        │ <────────── │        │  (feedback stream)
+│        │ <────────── │        │  (final result)
+└────────┘             └────────┘
+```
+
+**Use cases:** Navigate to a point, execute a trajectory, take off and land.
+
+---
+
+## 🛠️ Activity 2: Countdown Action Server {.smaller}
+
+We'll use the built-in `example_interfaces/action/Fibonacci` for now, but let's first understand the pattern with a conceptual "countdown for takeoff":
+
+**Try the built-in action demo:**
+
+```bash
+# Terminal 1 — Action server
+ros2 run action_tutorials_py fibonacci_action_server
+
+# Terminal 2 — Action client
+ros2 run action_tutorials_py fibonacci_action_client
+```
+
+```bash
+# Inspect
+ros2 action list
+ros2 action info /fibonacci
+ros2 action send_goal /fibonacci example_interfaces/action/Fibonacci \
+  "{order: 5}" --feedback
+```
+
+. . .
+
+> The `--feedback` flag shows intermediate results as they arrive. This is the key difference from services.
+
+---
+
+## Parameters: Runtime Configuration {.smaller}
+
+**Parameters** let you configure nodes without changing code.
+
+```{.python code-line-numbers="|7-8|10-14"}
+import rclpy
+from rclpy.node import Node
+
+class ConfigurableNode(Node):
+    def __init__(self):
+        super().__init__('configurable_node')
+        # Declare parameters with defaults
+        self.declare_parameter('drone_name', 'crazyflie_01')
+        self.declare_parameter('publish_rate', 10.0)
+
+        # Use them
+        name = self.get_parameter('drone_name').value
+        rate = self.get_parameter('publish_rate').value
+        self.get_logger().info(f'Drone: {name}, Rate: {rate} Hz')
+        self.timer = self.create_timer(1.0 / rate, self.callback)
+
+    def callback(self):
+        name = self.get_parameter('drone_name').value
+        self.get_logger().info(f'{name} is flying!')
+```
+
+. . .
+
+```bash
+# Override at launch
+ros2 run ihuman_basics config_node --ros-args -p drone_name:=crazyflie_07
+
+# Change at runtime
+ros2 param set /configurable_node publish_rate 2.0
+ros2 param get /configurable_node drone_name
+ros2 param list
+```
+
+---
+
+## Launch Files: Start Everything at Once {.smaller}
+
+Instead of opening 5 terminals, use a **launch file**:
+
+Create `~/ros2_ws/src/ihuman_basics/launch/demo_launch.py`:
+
+```{.python code-line-numbers="|1-2|4-20"}
+from launch import LaunchDescription
+from launch_ros.actions import Node
+
+def generate_launch_description():
+    return LaunchDescription([
+        Node(
+            package='ihuman_basics',
+            executable='hello_pub',
+            name='publisher_1',
+            parameters=[{'drone_name': 'crazyflie_01'}],
+            remappings=[('/lab_chat', '/drone_01/chat')],
+        ),
+        Node(
+            package='ihuman_basics',
+            executable='hello_sub',
+            name='subscriber_1',
+            remappings=[('/lab_chat', '/drone_01/chat')],
+        ),
+    ])
+```
+
+. . .
+
+```bash
+# Don't forget to add launch to setup.py data_files!
+ros2 launch ihuman_basics demo_launch.py
+```
+
+---
+
+## Adding Launch Files to setup.py {.smaller}
+
+In your `setup.py`, update `data_files`:
+
+```python
+import os
+from glob import glob
+from setuptools import setup
+
+setup(
+    # ... other fields ...
+    data_files=[
+        ('share/ament_index/resource_index/packages',
+            ['resource/ihuman_basics']),
+        ('share/ihuman_basics', ['package.xml']),
+        # Add launch files
+        (os.path.join('share', 'ihuman_basics', 'launch'),
+            glob(os.path.join('launch', '*launch.[pxy][yma]*'))),
+    ],
+)
+```
+
+Then rebuild: `colcon build --packages-select ihuman_basics`
+
+---
+
+## Custom Interfaces {.smaller}
+
+Sometimes built-in message types aren't enough. Let's create our own!
+
+**Step 1** — Create an interface package (must be `ament_cmake`):
+
+```bash
+cd ~/ros2_ws/src
+ros2 pkg create --build-type ament_cmake ihuman_interfaces \
+  --dependencies std_msgs
+```
+
+**Step 2** — Create a custom message. Make `msg/DroneStatus.msg`:
+
+```
+# DroneStatus.msg
+string drone_name
+float64 battery_level
+float64[3] position       # x, y, z
+bool is_armed
+uint32 mission_count
+```
+
+---
+
+## Custom Interfaces (cont.) {.smaller}
+
+**Step 3** — Update `CMakeLists.txt`:
+
+```cmake
+find_package(rosidl_default_generators REQUIRED)
+
+rosidl_generate_interfaces(${PROJECT_NAME}
+  "msg/DroneStatus.msg"
+)
+```
+
+**Step 4** — Update `package.xml`:
+
+```xml
+<buildtool_depend>rosidl_default_generators</buildtool_depend>
+<exec_depend>rosidl_default_runtime</exec_depend>
+<member_of_group>rosidl_interface_packages</member_of_group>
+```
+
+**Step 5** — Build and verify:
+
+```bash
+colcon build --packages-select ihuman_interfaces
+source install/setup.bash
+ros2 interface show ihuman_interfaces/msg/DroneStatus
+```
+
+---
+
+## 🛠️ Activity 3: Use Your Custom Message {.smaller}
+
+Create a status publisher in your `ihuman_basics` package:
+
+```{.python}
+import rclpy
+from rclpy.node import Node
+from ihuman_interfaces.msg import DroneStatus
+import random
+
+class StatusPublisher(Node):
+    def __init__(self):
+        super().__init__('status_publisher')
+        self.pub = self.create_publisher(DroneStatus, 'drone_status', 10)
+        self.timer = self.create_timer(2.0, self.publish_status)
+
+    def publish_status(self):
+        msg = DroneStatus()
+        msg.drone_name = 'crazyflie_01'
+        msg.battery_level = random.uniform(3.0, 4.2)
+        msg.position = [random.uniform(-1, 1),
+                        random.uniform(-1, 1),
+                        random.uniform(0, 2)]
+        msg.is_armed = True
+        msg.mission_count = 42
+        self.pub.publish(msg)
+        self.get_logger().info(
+            f'{msg.drone_name} | Battery: {msg.battery_level:.2f}V '
+            f'| Pos: ({msg.position[0]:.2f}, {msg.position[1]:.2f}, {msg.position[2]:.2f})')
+
+def main(args=None):
+    rclpy.init(args=args)
+    rclpy.spin(StatusPublisher())
+```
+
+---
+
+## 🛠️ Activity 4: Putting It All Together {.smaller}
+
+Create a launch file that starts:
+
+1. The `mission_service` server
+2. The `status_publisher`
+3. The `hello_publisher` (remapped to `/drone_01/chat`)
+
+Then in separate terminals:
+
+```bash
+# Call the arm service
+ros2 service call /arm_drone std_srvs/srv/SetBool "{data: true}"
+
+# Watch the drone status
+ros2 topic echo /drone_status
+
+# Inspect the full graph
+rqt_graph
+```
+
+. . .
+
+> You now have a mini multi-node drone system running!
+
+---
+
+## Recap
+
+| Concept | Pattern | When to Use |
+|---------|---------|-------------|
+| **Topic** | Pub/Sub (continuous) | Sensor data, status, commands |
+| **Service** | Request/Response (one-shot) | Arm/disarm, set mode, query state |
+| **Action** | Goal/Feedback/Result | Navigate, execute trajectory |
+| **Parameter** | Get/Set config values | Tuning, naming, rates |
+| **Launch file** | Start multiple nodes | Deployment, demos |
+
+---
+
+## What's Next: Lesson 3 — Flying the Crazyflie! 🚁
+
+We'll take everything we've learned and apply it to a **real Crazyflie drone**:
+
+- Connect to the Crazyflie via `crazyflie_ros2`
+- Send takeoff/land commands
+- Read position feedback from the motion capture / flow deck
+- Build a simple waypoint mission
+
+. . .
+
+## 📝 Homework
+
+1. Create a custom service type `SetDroneName.srv` with request `string name` and response `bool success, string message`
+2. Write a launch file that starts 3 publishers, each with a different `drone_name` parameter
+3. Explore: What happens if you call a service when no server is running?

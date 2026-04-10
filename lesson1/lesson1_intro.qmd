@@ -1,0 +1,506 @@
+---
+title: "Lesson 1: Welcome to ROS 2"
+subtitle: "Introduction, Installation & Your First Nodes"
+author: "iHuman Lab — Oklahoma State University"
+date: today
+jupyter: python3
+format:
+  revealjs:
+    theme: [default, custom.scss]
+    slide-number: true
+    chalkboard: true
+    code-line-numbers: true
+    highlight-style: a11y-light
+    transition: slide
+    footer: "iHuman Lab | ROS 2 Workshop"
+    logo: ""
+    execute:
+      echo: true
+      eval: false
+---
+
+## What We'll Cover Today {.smaller}
+
+:::: {.columns}
+::: {.column width="50%"}
+**Concepts**
+
+- What is ROS 2 and why it matters
+- The ROS 2 computation graph
+- Nodes, Topics, and Messages
+- Workspaces and Packages
+:::
+
+::: {.column width="50%"}
+**Hands-On**
+
+- Install ROS 2 Humble on Ubuntu 22.04
+- Run your first nodes
+- Visualize the graph with `rqt_graph`
+- Write a Python publisher & subscriber
+:::
+::::
+
+. . .
+
+> **Our Goal:** By the end of today, you'll have ROS 2 installed and running your own nodes that talk to each other.
+
+---
+
+## Why Do Robots Need a Framework? {.center}
+
+Imagine building a drone from scratch...
+
+:::: {.columns}
+::: {.column width="50%"}
+**Without ROS 2:**
+
+- You write *everything* yourself
+- Sensor drivers, communication, logging
+- Tightly coupled — change one thing, break everything
+- Hard to reuse code across robots
+:::
+
+::: {.column width="50%"}
+**With ROS 2:**
+
+- Modular building blocks (nodes)
+- Standardized communication (topics, services)
+- Huge ecosystem of packages
+- Works on drones, arms, rovers, anything
+:::
+::::
+
+---
+
+## What is ROS 2? {.center}
+
+**ROS 2 = Robot Operating System 2**
+
+It's NOT an operating system. It's a **middleware + toolkit** for building robot software.
+
+. . .
+
+**Key idea:** Break your robot software into small, independent programs (**nodes**) that communicate through well-defined channels.
+
+```
+┌──────────┐   /camera/image   ┌──────────────┐
+│  Camera   │ ───────────────> │   Detector   │
+│  Driver   │                  │   (Vision)   │
+└──────────┘                   └──────┬───────┘
+                                      │ /target_pos
+                                      ▼
+                               ┌──────────────┐
+                               │  Controller  │
+                               └──────────────┘
+```
+
+---
+
+## The Computation Graph
+
+ROS 2 programs form a **graph** of communicating processes:
+
+| Concept | What It Does | Analogy |
+|---------|-------------|---------|
+| **Node** | A single-purpose process | A person on a team |
+| **Topic** | A named data stream (pub/sub) | A group chat channel |
+| **Message** | The data format on a topic | The message format |
+| **Service** | Request/Response (synchronous) | A phone call |
+| **Action** | Long-running task with feedback | A work order with status updates |
+
+. . .
+
+Today → **Nodes + Topics + Messages**
+
+Next lesson → Services, Actions, Parameters, Launch Files
+
+---
+
+## 🛠️ Activity 1: Install ROS 2 Humble {.smaller}
+
+Follow along! Open a terminal on your Ubuntu 22.04 machine.
+
+**Step 1 — Set locale**
+```bash
+sudo apt update && sudo apt install locales
+sudo locale-gen en_US en_US.UTF-8
+sudo update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
+export LANG=en_US.UTF-8
+```
+
+**Step 2 — Add ROS 2 apt repository**
+```bash
+sudo apt install software-properties-common
+sudo add-apt-repository universe
+sudo apt update && sudo apt install curl -y
+sudo curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+  -o /usr/share/keyrings/ros-archive-keyring.gpg
+echo "deb [arch=$(dpkg --print-architecture) \
+  signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] \
+  http://packages.ros.org/ros2/ubuntu $(. /etc/os-release && echo $UBUNTU_CODENAME) main" \
+  | sudo tee /etc/apt/sources.list.d/ros2.list > /dev/null
+```
+
+---
+
+## Install ROS 2 Humble (cont.) {.smaller}
+
+**Step 3 — Install**
+```bash
+sudo apt update
+sudo apt install ros-humble-desktop   # Full desktop install
+```
+
+**Step 4 — Source the environment**
+```bash
+source /opt/ros/humble/setup.bash
+```
+
+**Step 5 — Make it permanent**
+```bash
+echo "source /opt/ros/humble/setup.bash" >> ~/.bashrc
+```
+
+**Step 6 — Verify**
+```bash
+ros2 --help
+```
+
+. . .
+
+> ✅ If you see the ROS 2 help text, you're all set!
+
+---
+
+## 🛠️ Activity 2: Run Your First Nodes {.smaller}
+
+ROS 2 ships with demo nodes. Let's try them!
+
+**Terminal 1 — Start a talker (publisher)**
+```bash
+ros2 run demo_nodes_cpp talker
+```
+
+**Terminal 2 — Start a listener (subscriber)**
+```bash
+ros2 run demo_nodes_cpp listener
+```
+
+. . .
+
+You should see the listener printing messages from the talker!
+
+**Terminal 3 — Inspect what's happening**
+```bash
+ros2 node list          # What nodes are running?
+ros2 topic list         # What topics exist?
+ros2 topic echo /chatter  # Eavesdrop on the data
+```
+
+---
+
+## Visualizing the Graph
+
+```bash
+rqt_graph
+```
+
+This opens a GUI showing all nodes and how they're connected through topics.
+
+. . .
+
+```
+ ┌─────────┐      /chatter      ┌──────────┐
+ │  talker  │ ─────────────────> │ listener │
+ └─────────┘                     └──────────┘
+```
+
+**Key takeaway:** Nodes don't know about each other directly — they just publish/subscribe to **topics**. This is what makes ROS 2 modular.
+
+---
+
+## Understanding Topics & Messages {.smaller}
+
+A **topic** is a named channel. A **message** is the data type that flows on it.
+
+```bash
+# What type of message does /chatter use?
+ros2 topic info /chatter
+# Output: Type: std_msgs/msg/String
+
+# What fields does that message have?
+ros2 interface show std_msgs/msg/String
+# Output: string data
+```
+
+. . .
+
+Some common message types:
+
+| Message Type | Fields | Use Case |
+|-------------|--------|----------|
+| `std_msgs/msg/String` | `string data` | Simple text |
+| `std_msgs/msg/Int32` | `int32 data` | A number |
+| `geometry_msgs/msg/Twist` | `linear: {x,y,z}`, `angular: {x,y,z}` | Velocity commands |
+| `sensor_msgs/msg/Image` | pixel data + encoding | Camera images |
+
+---
+
+## Workspaces & Packages
+
+Before we write code, two concepts:
+
+**Workspace** = A folder where you develop ROS 2 code
+
+```bash
+mkdir -p ~/ros2_ws/src    # Create workspace
+cd ~/ros2_ws
+colcon build              # Build everything in src/
+source install/setup.bash # Source the built workspace
+```
+
+. . .
+
+**Package** = A unit of code inside a workspace (like a library/module)
+
+```bash
+cd ~/ros2_ws/src
+ros2 pkg create --build-type ament_python my_first_pkg \
+  --dependencies rclpy std_msgs
+```
+
+This creates a Python package called `my_first_pkg` with `rclpy` (ROS 2 Python library) and `std_msgs` as dependencies.
+
+---
+
+## 🛠️ Activity 3: Create Your Package {.smaller}
+
+```bash
+# 1. Create workspace
+mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src
+
+# 2. Create package
+ros2 pkg create --build-type ament_python ihuman_basics \
+  --dependencies rclpy std_msgs
+
+# 3. Look at the structure
+tree ihuman_basics/
+```
+
+```
+ihuman_basics/
+├── ihuman_basics/        # Python module
+│   └── __init__.py
+├── package.xml           # Package metadata & dependencies
+├── resource/
+│   └── ihuman_basics
+├── setup.cfg
+├── setup.py              # Entry points (which scripts become ros2 run-able)
+└── test/
+```
+
+---
+
+## 🛠️ Activity 4: Write a Publisher Node {.smaller}
+
+Create the file `~/ros2_ws/src/ihuman_basics/ihuman_basics/hello_publisher.py`:
+
+```{.python code-line-numbers="|1-2|4-5|7-14|16-20|22-28"}
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+class HelloPublisher(Node):
+    def __init__(self):
+        super().__init__('hello_publisher')  # Node name
+        self.publisher_ = self.create_publisher(
+            String,        # Message type
+            'lab_chat',    # Topic name
+            10             # Queue size
+        )
+        self.timer = self.create_timer(1.0, self.timer_callback)  # 1 Hz
+        self.count = 0
+
+    def timer_callback(self):
+        msg = String()
+        msg.data = f'Hello from iHuman Lab! [{self.count}]'
+        self.publisher_.publish(msg)
+        self.get_logger().info(f'Publishing: "{msg.data}"')
+        self.count += 1
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = HelloPublisher()
+    rclpy.spin(node)         # Keep the node running
+    node.destroy_node()
+    rclpy.shutdown()
+```
+
+---
+
+## Register & Build the Node {.smaller}
+
+**Step 1** — Add the entry point in `setup.py`:
+
+```python
+entry_points={
+    'console_scripts': [
+        'hello_pub = ihuman_basics.hello_publisher:main',
+    ],
+},
+```
+
+**Step 2** — Build and source:
+
+```bash
+cd ~/ros2_ws
+colcon build --packages-select ihuman_basics
+source install/setup.bash
+```
+
+**Step 3** — Run!
+
+```bash
+ros2 run ihuman_basics hello_pub
+```
+
+---
+
+## 🛠️ Activity 5: Write a Subscriber Node {.smaller}
+
+Create `~/ros2_ws/src/ihuman_basics/ihuman_basics/hello_subscriber.py`:
+
+```{.python code-line-numbers="|6-12|14-16"}
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+class HelloSubscriber(Node):
+    def __init__(self):
+        super().__init__('hello_subscriber')
+        self.subscription = self.create_subscription(
+            String,
+            'lab_chat',       # Same topic name as publisher
+            self.listener_callback,
+            10
+        )
+
+    def listener_callback(self, msg):
+        self.get_logger().info(f'I heard: "{msg.data}"')
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = HelloSubscriber()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+```
+
+Add `'hello_sub = ihuman_basics.hello_subscriber:main'` to `setup.py`, rebuild, run in a second terminal.
+
+---
+
+## 🛠️ Activity 6: Inspect Your System {.smaller}
+
+With both nodes running, open a **third terminal**:
+
+```bash
+# List all active nodes
+ros2 node list
+
+# List all topics
+ros2 topic list
+
+# See info about your topic
+ros2 topic info /lab_chat
+
+# See the messages flowing
+ros2 topic echo /lab_chat
+
+# Check the message rate
+ros2 topic hz /lab_chat
+
+# Visualize!
+rqt_graph
+```
+
+. . .
+
+**Try this:** Stop the publisher. What happens to the subscriber? Start it again. What happens?
+
+> This demonstrates **loose coupling** — nodes don't crash when their partners leave.
+
+---
+
+## The Node Lifecycle Pattern
+
+Every ROS 2 Python node follows the same pattern:
+
+```python
+import rclpy
+from rclpy.node import Node
+
+class MyNode(Node):
+    def __init__(self):
+        super().__init__('node_name')
+        # Create publishers, subscribers, timers, etc.
+
+    # Callbacks for timers, subscriptions, etc.
+
+def main(args=None):
+    rclpy.init(args=args)         # 1. Initialize ROS 2
+    node = MyNode()               # 2. Create your node
+    rclpy.spin(node)              # 3. Keep it alive (processes callbacks)
+    node.destroy_node()           # 4. Clean up
+    rclpy.shutdown()              # 5. Shut down ROS 2
+```
+
+. . .
+
+> **Memorize this pattern.** Every node you write will follow it.
+
+---
+
+## Key CLI Commands Cheat Sheet {.smaller}
+
+| Command | What It Does |
+|---------|-------------|
+| `ros2 run <pkg> <node>` | Run a node |
+| `ros2 node list` | List active nodes |
+| `ros2 topic list` | List active topics |
+| `ros2 topic echo <topic>` | Print messages on a topic |
+| `ros2 topic info <topic>` | Show topic type and connections |
+| `ros2 topic hz <topic>` | Measure publish rate |
+| `ros2 interface show <type>` | Show message fields |
+| `colcon build` | Build your workspace |
+| `source install/setup.bash` | Source after building |
+
+---
+
+## Recap & What's Next
+
+**Today you learned:**
+
+- ROS 2 is a modular middleware for robot software
+- Nodes communicate through Topics using Messages
+- Workspaces organize your code; Packages are the building blocks
+- You wrote a publisher and subscriber from scratch!
+
+. . .
+
+**Next lesson:**
+
+- Services (request/reply), Actions (long-running tasks)
+- Parameters, Launch files
+- Custom message types
+- Building toward our **Crazyflie drone** project! 🚁
+
+---
+
+## 📝 Homework
+
+1. Modify `hello_publisher` to publish `std_msgs/msg/Int32` instead of `String`
+2. Create a new subscriber that only prints when the count is a multiple of 5
+3. Run `ros2 topic pub /lab_chat std_msgs/msg/String "data: 'Manual message'"` — what happens?
+4. Explore: Run `ros2 run turtlesim turtlesim_node` and `ros2 run turtlesim turtle_teleop_key`. List all topics. What message type controls the turtle?

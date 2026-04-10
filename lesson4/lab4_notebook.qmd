@@ -1,0 +1,246 @@
+---
+title: "Lab 4: Sugarcoat — Rapid Crazyflie Development"
+subtitle: "Hands-on notebook — run cells in VS Code or JupyterLab"
+author: "iHuman Lab — Oklahoma State University"
+jupyter: python3
+format:
+  html:
+    code-tools: true
+    toc: true
+    theme: flatly
+execute:
+  eval: false
+---
+
+## Hello Sugarcoat
+
+Compare this to the ~60 lines in Lab 3:
+
+```{python}
+#| label: sugarcoat-hello
+#| filename: sugarcoat_hello.py
+
+from sugarcoat import Crazyflie
+import time
+
+cf = Crazyflie()
+
+print(f'Battery: {cf.get_battery():.2f} V')
+
+cf.takeoff(height=0.5, duration=3.0)
+print(f'Hovering at: {cf.get_position()}')
+time.sleep(3)
+
+cf.land(duration=3.0)
+cf.shutdown()
+```
+
+## Square Flight
+
+```{python}
+#| label: square-flight
+#| filename: sugarcoat_square.py
+
+from sugarcoat import Crazyflie
+import time
+
+cf = Crazyflie()
+
+cf.takeoff(height=0.5, duration=3.0)
+time.sleep(4)
+
+waypoints = [
+    (0.5, 0.0, 0.5),
+    (0.5, 0.5, 0.5),
+    (0.0, 0.5, 0.5),
+    (0.0, 0.0, 0.5),
+]
+
+for i, (x, y, z) in enumerate(waypoints):
+    print(f'Waypoint {i+1}: ({x}, {y}, {z})')
+    cf.go_to(x=x, y=y, z=z, duration=3.0)
+    time.sleep(3.5)
+    print(f'  Actual: {cf.get_position()}')
+
+cf.land(duration=3.0)
+cf.shutdown()
+```
+
+## Custom Callbacks — Escape Hatch to Raw ROS 2
+
+```{python}
+#| label: custom-callbacks
+#| filename: sugarcoat_callbacks.py
+
+from sugarcoat import Crazyflie
+from geometry_msgs.msg import PoseStamped
+import time
+
+cf = Crazyflie()
+positions = []
+
+def log_position(msg: PoseStamped):
+    p = msg.pose.position
+    positions.append((p.x, p.y, p.z))
+
+cf.on_pose(log_position)
+
+cf.takeoff(height=0.5, duration=3.0)
+time.sleep(5)
+cf.land(duration=3.0)
+
+print(f'Recorded {len(positions)} position samples')
+cf.shutdown()
+```
+
+## Data Collection Experiment
+
+```{python}
+#| label: step-response
+#| filename: step_response_experiment.py
+
+from sugarcoat import Crazyflie
+import time, csv
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+cf = Crazyflie()
+log = []
+
+def record(msg):
+    p = msg.pose.position
+    log.append({'t': time.time(), 'x': p.x, 'y': p.y, 'z': p.z})
+
+cf.on_pose(record)
+
+# Vertical step response
+cf.takeoff(height=0.3, duration=2.0); time.sleep(3)
+cf.go_to(0, 0, 0.8, duration=2.0);   time.sleep(4)
+cf.go_to(0, 0, 0.3, duration=2.0);   time.sleep(4)
+cf.land(duration=2.0);                time.sleep(3)
+cf.shutdown()
+
+# Save & plot
+t0 = log[0]['t']
+ts = [d['t'] - t0 for d in log]
+zs = [d['z'] for d in log]
+
+plt.figure(figsize=(10, 4))
+plt.plot(ts, zs, 'b-', linewidth=1)
+plt.xlabel('Time (s)'); plt.ylabel('Z (m)')
+plt.title('Vertical Step Response')
+plt.grid(True); plt.tight_layout()
+plt.savefig('step_response.png', dpi=150)
+print(f'Saved {len(log)} samples')
+```
+
+## Final Assignment: Complete Experiment
+
+Combine everything — configurable height, 4+ waypoints, logging, plotting:
+
+```{python}
+#| label: final-assignment
+#| filename: final_experiment.py
+
+from sugarcoat import Crazyflie
+import time, csv, math
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+# ===== CONFIGURATION =====
+FLIGHT_HEIGHT = 0.5      # Change this!
+WAYPOINTS = [             # Add your own!
+    (0.4, 0.0),
+    (0.4, 0.4),
+    (0.0, 0.4),
+    (0.0, 0.0),
+]
+
+# ===== FLIGHT =====
+cf = Crazyflie()
+log = []
+commands = []
+
+def record(msg):
+    p = msg.pose.position
+    log.append({'t': time.time(), 'x': p.x, 'y': p.y, 'z': p.z})
+
+cf.on_pose(record)
+
+cf.takeoff(height=FLIGHT_HEIGHT, duration=3.0)
+time.sleep(4)
+
+for i, (wx, wy) in enumerate(WAYPOINTS):
+    commands.append({'t': time.time(), 'x': wx, 'y': wy, 'z': FLIGHT_HEIGHT})
+    print(f'Waypoint {i+1}: ({wx}, {wy}, {FLIGHT_HEIGHT})')
+    cf.go_to(x=wx, y=wy, z=FLIGHT_HEIGHT, duration=3.0)
+    time.sleep(3.5)
+
+cf.land(duration=3.0)
+time.sleep(3)
+cf.shutdown()
+
+# ===== SAVE CSV =====
+t0 = log[0]['t']
+with open('experiment_log.csv', 'w', newline='') as f:
+    w = csv.DictWriter(f, fieldnames=['t', 'x', 'y', 'z'])
+    w.writeheader()
+    for d in log:
+        d['t'] -= t0
+        w.writerow({k: f'{v:.4f}' for k, v in d.items()})
+
+# ===== PLOT =====
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+
+# XY trajectory
+xs = [d['x'] for d in log]
+ys = [d['y'] for d in log]
+ax1.plot(xs, ys, 'b-', alpha=0.5, label='Actual')
+cmd_xs = [c['x'] for c in commands]
+cmd_ys = [c['y'] for c in commands]
+ax1.plot(cmd_xs, cmd_ys, 'ro-', markersize=8, label='Commanded')
+ax1.set_xlabel('X (m)'); ax1.set_ylabel('Y (m)')
+ax1.set_title('XY Trajectory'); ax1.legend(); ax1.grid(True)
+ax1.set_aspect('equal')
+
+# Z over time
+ts = [d['t'] for d in log]
+zs = [d['z'] for d in log]
+ax2.plot(ts, zs, 'b-')
+ax2.axhline(y=FLIGHT_HEIGHT, color='r', linestyle='--', label='Target')
+ax2.set_xlabel('Time (s)'); ax2.set_ylabel('Z (m)')
+ax2.set_title('Height vs Time'); ax2.legend(); ax2.grid(True)
+
+plt.tight_layout()
+plt.savefig('experiment_plots.png', dpi=150)
+print('Saved experiment_log.csv and experiment_plots.png')
+```
+
+## Plotting Demo (runs without ROS!)
+
+```{python}
+#| eval: true
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+# Simulated square trajectory
+t = np.linspace(0, 16, 400)
+# Simulate x, y moving through waypoints
+wx = [0, 0.4, 0.4, 0, 0]
+wy = [0, 0, 0.4, 0.4, 0]
+x = np.interp(t, [0, 4, 8, 12, 16], wx) + np.random.normal(0, 0.02, len(t))
+y = np.interp(t, [0, 4, 8, 12, 16], wy) + np.random.normal(0, 0.02, len(t))
+
+fig, ax = plt.subplots(figsize=(5, 5))
+ax.plot(x, y, 'b-', alpha=0.4, label='Actual (simulated)')
+ax.plot(wx, wy, 'ro-', markersize=10, label='Waypoints')
+ax.set_xlabel('X (m)'); ax.set_ylabel('Y (m)')
+ax.set_title('Simulated XY Trajectory')
+ax.legend(); ax.grid(True, alpha=0.3)
+ax.set_aspect('equal')
+plt.tight_layout()
+plt.show()
+```

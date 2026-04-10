@@ -1,0 +1,62 @@
+/*-- scss:defaults --*/
+$body-bg: #ffffff;
+$body-color: #2d2d2d;
+$link-color: #FF6600;
+$presentation-heading-color: #FF6600;
+$presentation-font-size-root: 36px;
+$code-block-bg: #f8f8f8;
+$code-block-border: #e0e0e0;
+$code-color: #2d2d2d;
+
+/*-- scss:rules --*/
+.reveal .slide-number {
+  color: #FF6600;
+}
+
+.reveal .progress span {
+  background: #FF6600;
+}
+
+.reveal h1, .reveal h2, .reveal h3 {
+  font-weight: 700;
+}
+
+.reveal blockquote {
+  border-left: 4px solid #FF6600;
+  background: #fff5eb;
+  padding: 0.5em 1em;
+  font-style: normal;
+}
+
+.reveal pre {
+  background: #f8f8f8 !important;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+}
+
+.reveal pre code {
+  background: transparent !important;
+  color: #2d2d2d !important;
+  font-size: 0.8em;
+}
+
+.reveal code {
+  font-size: 0.85em;
+  color: #c7254e;
+  background: #f4f0ec;
+  padding: 2px 5px;
+  border-radius: 3px;
+}
+
+.reveal table {
+  font-size: 0.75em;
+}
+
+/* Jupyter output cells */
+.cell-output {
+  background: #fafafa;
+  border-left: 3px solid #FF6600;
+  padding: 0.5em;
+  margin-top: 0.3em;
+  border-radius: 4px;
+}
